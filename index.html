@@ -3406,7 +3406,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         { id: 'settings', label: 'Sozlamalar', icon: '⚙️' }
       ];
       if (role === 'ADMIN') return allTabs;
-      return allTabs.filter((t) => t.id !== 'stock' && t.id !== 'settings');
+      return allTabs.filter((t) => t.id !== 'stock');
     }
 
     function renderBottomNav() {

@@ -1,0 +1,3637 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Savdo & Ombor" />
+  <link id="pwa-manifest-link" rel="manifest" href="" />
+  <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
+  <title>Savdo &amp; Ombor — Mobil Savdo va Ombor Boshqaruvi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #e2e8f0;
+      margin: 0;
+      padding: 0;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    .android-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background: #f8fafc;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+    }
+
+    @media (min-width: 640px) {
+      body {
+        padding: 16px 0;
+      }
+      .android-shell {
+        min-height: calc(100vh - 32px);
+        max-height: 920px;
+        border-radius: 28px;
+        overflow: hidden;
+        border: 4px solid #1e293b;
+      }
+    }
+
+    .scroll-content {
+      flex: 1;
+      overflow-y: auto;
+      padding-bottom: 88px;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 transparent;
+    }
+
+    .scroll-content::-webkit-scrollbar {
+      width: 4px;
+    }
+    .scroll-content::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    .material-card {
+      background: #ffffff;
+      border-radius: 18px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .toast-enter {
+      animation: toastSlideUp 0.25s ease-out forwards;
+    }
+
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 14px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="android-shell">
+    <!-- Top Android App Bar -->
+    <header class="bg-teal-700 text-white px-4 pt-3 pb-3.5 shadow-md sticky top-0 z-30">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0 border border-white/20">
+            <svg class="w-5 h-5 text-emerald-200" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="text-base font-bold tracking-tight truncate">Savdo &amp; Ombor</h1>
+              <span id="cloud-status-badge" class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
+                Offline
+              </span>
+            </div>
+            <p id="active-user-subtitle" class="text-xs text-teal-100 truncate">Yuklanmoqda...</p>
+          </div>
+        </div>
+
+        <button
+          id="role-switcher-btn"
+          type="button"
+          class="flex items-center gap-1.5 bg-white text-teal-900 hover:bg-teal-50 active:scale-95 transition px-3 py-2 rounded-xl text-xs font-bold shadow-sm shrink-0"
+          title="Profilni almashtirish"
+        >
+          <span id="role-badge-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="role-badge-text">Profil</span>
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Tab View -->
+    <main id="main-content" class="scroll-content px-3.5 pt-3.5 space-y-3.5"></main>
+
+    <!-- Bottom Android Navigation Bar -->
+    <nav id="bottom-nav" class="bg-white border-t border-slate-200 px-1 py-1.5 grid grid-cols-6 gap-0.5 fixed sm:absolute bottom-0 left-0 right-0 z-30 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"></nav>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed sm:absolute bottom-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-[90%] max-w-[380px]"></div>
+
+    <!-- Role Switcher Modal -->
+    <div id="role-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Foydalanuvchi profilini tanlash</h2>
+            <p class="text-xs text-slate-500">ADMIN (Supervayzer) yoki Agent sifatida kiring</p>
+          </div>
+          <button type="button" onclick="closeRoleModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="role-options-list" class="space-y-2.5"></div>
+      </div>
+    </div>
+
+    <!-- Generic Action Modal for Edits / Debts / Stock -->
+    <div id="action-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 id="action-modal-title" class="text-base font-bold text-slate-900">Tahrirlash</h3>
+          <button type="button" onclick="closeActionModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="action-modal-body" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STORAGE & INITIAL SEED DATA
+    // =========================================================================
+    const STORAGE_KEY = 'savdo_ombor_android_v3';
+    let shopDropdownOpen = false;
+
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getNowTimeStr() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${getTodayStr()} ${hh}:${mm}`;
+    }
+
+    function formatSom(amount) {
+      const num = Number(amount) || 0;
+      return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeUzText(str) {
+      return String(str ?? '')
+        .toLowerCase()
+        .replace(/ʻ|ʼ|‘|’|`/g, "'")
+        .replace(/o'/g, 'o')
+        .replace(/g'/g, 'g')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function computeShopMatchScore(shop, query) {
+      const q = normalizeUzText(query);
+      const nameNorm = normalizeUzText(shop.name);
+      const addrNorm = normalizeUzText(shop.address || '');
+      const phoneNorm = normalizeUzText(shop.phone || '');
+
+      if (!q) return 1;
+
+      if (nameNorm === q) return 1000;
+      if (nameNorm.startsWith(q)) return 800;
+
+      const words = nameNorm.split(/\s+/);
+      if (words.some((w) => w.startsWith(q))) return 650;
+
+      if (nameNorm.includes(q)) return 500;
+      if (addrNorm.includes(q)) return 250;
+      if (phoneNorm.includes(q)) return 200;
+
+      // Subsequence / character proximity score for typos or partial letters
+      let qIdx = 0;
+      let consecutive = 0;
+      let maxConsecutive = 0;
+      for (let i = 0; i < nameNorm.length && qIdx < q.length; i++) {
+        if (nameNorm[i] === q[qIdx]) {
+          qIdx++;
+          consecutive++;
+          if (consecutive > maxConsecutive) maxConsecutive = consecutive;
+        } else {
+          consecutive = 0;
+        }
+      }
+
+      if (qIdx === q.length) {
+        return 120 + maxConsecutive * 25;
+      }
+
+      // Token overlap score for multi-word queries
+      const qTokens = q.split(/\s+/).filter(Boolean);
+      if (qTokens.length > 1) {
+        const matchedTokens = qTokens.filter((t) => nameNorm.includes(t) || addrNorm.includes(t));
+        if (matchedTokens.length > 0) {
+          return matchedTokens.length * 90;
+        }
+      }
+
+      return 0;
+    }
+
+    function getMatchingShops(query) {
+      const scored = state.shops
+        .map((shop) => ({ shop, score: computeShopMatchScore(shop, query) }))
+        .filter((entry) => entry.score > 0)
+        .sort((a, b) => b.score - a.score || a.shop.name.localeCompare(b.shop.name));
+
+      if (!normalizeUzText(query)) {
+        return scored.map((e) => e.shop).slice(0, 12);
+      }
+      return scored.map((e) => e.shop).slice(0, 10);
+    }
+
+    function createInitialState() {
+      const today = getTodayStr();
+      return {
+        currentRole: 'ADMIN',
+        activeTab: 'sales',
+        agents: {
+          AGENT_1: '1-Agent (Sardor)',
+          AGENT_2: '2-Agent (Jamshid)'
+        },
+        shops: [
+          { id: 'shop_1', name: 'Baraka Market', address: 'Markaziy ko\'cha, 14-uy', phone: '+998 90 555 11 22' },
+          { id: 'shop_2', name: 'Oqtepa Minimarket', address: 'Mustaqillik ko\'chasi, 42', phone: '+998 91 234 56 78' },
+          { id: 'shop_3', name: 'Navbahor Oziq-ovqat', address: 'Bog\'ishamol MFY, 7-do\'kon', phone: '+998 93 777 88 99' },
+          { id: 'shop_4', name: 'Sardor Savdo Do\'koni', address: 'Alisher Navoiy 19', phone: '+998 94 321 00 11' },
+          { id: 'shop_5', name: 'Fayzli Do\'kon', address: 'Guliston mavzesi, 3-blok', phone: '+998 99 888 44 55' }
+        ],
+        products: [
+          { id: 'p_1', name: 'Qurut (karobka)', costPrice: 120000, sellPrice: 150000, stock: 96 },
+          { id: 'p_2', name: 'Kukuruz tayoqchalari (karobka)', costPrice: 60000, sellPrice: 75000, stock: 118 },
+          { id: 'p_3', name: 'Semechka qovurilgan (blok)', costPrice: 85000, sellPrice: 105000, stock: 88 },
+          { id: 'p_4', name: 'Chipsi kartoshkali (karobka)', costPrice: 110000, sellPrice: 135000, stock: 76 },
+          { id: 'p_5', name: 'Suxariki (karobka)', costPrice: 70000, sellPrice: 90000, stock: 94 },
+          { id: 'p_6', name: 'Pechenye shokoladli (karobka)', costPrice: 95000, sellPrice: 120000, stock: 72 },
+          { id: 'p_7', name: 'Vafli qaymoqli (karobka)', costPrice: 80000, sellPrice: 100000, stock: 84 },
+          { id: 'p_8', name: 'Konfet shokoladli (karobka)', costPrice: 180000, sellPrice: 220000, stock: 58 },
+          { id: 'p_9', name: 'Marmelad JellyBoom (karobka)', costPrice: 90000, sellPrice: 115000, stock: 105 },
+          { id: 'p_10', name: 'Zefir (karobka)', costPrice: 75000, sellPrice: 95000, stock: 68 },
+          { id: 'p_11', name: 'Sharbat 1L (blok)', costPrice: 84000, sellPrice: 102000, stock: 140 },
+          { id: 'p_12', name: 'Gazli ichimlik 1.5L (blok)', costPrice: 42000, sellPrice: 54000, stock: 190 },
+          { id: 'p_13', name: 'Energetik ichimlik (blok)', costPrice: 144000, sellPrice: 180000, stock: 92 },
+          { id: 'p_14', name: 'Choy qora (blok)', costPrice: 130000, sellPrice: 160000, stock: 64 },
+          { id: 'p_15', name: 'Qahva 3v1 (karobka)', costPrice: 115000, sellPrice: 140000, stock: 78 },
+          { id: 'p_16', name: 'Makaron (qop)', costPrice: 90000, sellPrice: 110000, stock: 96 },
+          { id: 'p_17', name: 'O\'simlik yog\'i 1L (karobka)', costPrice: 225000, sellPrice: 260000, stock: 85 },
+          { id: 'p_18', name: 'Tomat pastasi (karobka)', costPrice: 105000, sellPrice: 130000, stock: 66 },
+          { id: 'p_19', name: 'Mayonez (karobka)', costPrice: 95000, sellPrice: 118000, stock: 82 },
+          { id: 'p_20', name: 'Ketchup (karobka)', costPrice: 85000, sellPrice: 105000, stock: 80 },
+          { id: 'p_21', name: 'Quruq sut / Sgushenka (karobka)', costPrice: 160000, sellPrice: 195000, stock: 55 },
+          { id: 'p_22', name: 'Halva kungaboqar (karobka)', costPrice: 70000, sellPrice: 90000, stock: 70 },
+          { id: 'p_23', name: 'Tuzlangan bodring (karobka)', costPrice: 92000, sellPrice: 114000, stock: 48 },
+          { id: 'p_24', name: 'Guruch oq (qop)', costPrice: 240000, sellPrice: 285000, stock: 52 }
+        ],
+        orders: [
+          {
+            id: 'ord_101',
+            date: today,
+            createdAt: `${today} 09:45`,
+            role: 'AGENT_1',
+            agentName: '1-Agent (Sardor)',
+            shopName: 'Baraka Market',
+            paymentType: 'Naqd',
+            items: [
+              { productId: 'p_1', name: 'Qurut (karobka)', qty: 4, costPrice: 120000, sellPrice: 150000 },
+              { productId: 'p_2', name: 'Kukuruz tayoqchalari (karobka)', qty: 2, costPrice: 60000, sellPrice: 75000 }
+            ],
+            totalAmount: 750000,
+            paidAmount: 750000,
+            debtRemaining: 0,
+            profit: 150000,
+            debtPayments: []
+          },
+          {
+            id: 'ord_102',
+            date: today,
+            createdAt: `${today} 11:20`,
+            role: 'AGENT_2',
+            agentName: '2-Agent (Jamshid)',
+            shopName: 'Oqtepa Minimarket',
+            paymentType: 'Qarz',
+            items: [
+              { productId: 'p_17', name: 'O\'simlik yog\'i 1L (karobka)', qty: 3, costPrice: 225000, sellPrice: 260000 }
+            ],
+            totalAmount: 780000,
+            paidAmount: 280000,
+            debtRemaining: 500000,
+            profit: 105000,
+            debtPayments: [
+              { date: today, amount: 280000, method: 'Naqd', note: 'Oldindan qisman to\'lov' }
+            ]
+          }
+        ],
+        stockLogs: [
+          {
+            id: 'log_1',
+            date: `${today} 08:30`,
+            type: 'KIRIM',
+            productName: 'Qurut (karobka)',
+            qty: 100,
+            note: 'Boshlang\'ich ombor qabuli'
+          },
+          {
+            id: 'log_2',
+            date: `${today} 09:45`,
+            type: 'CHIQIM',
+            productName: 'Qurut (karobka)',
+            qty: 4,
+            note: 'Buyurtma #ord_101 — Baraka Market'
+          }
+        ],
+        expenses: [
+          {
+            id: 'exp_1',
+            date: today,
+            createdAt: `${today} 08:15`,
+            role: 'AGENT_1',
+            userName: '1-Agent (Sardor)',
+            category: 'Yoqilg\'i',
+            amount: 65000,
+            note: 'Metan gaz'
+          },
+          {
+            id: 'exp_2',
+            date: today,
+            createdAt: `${today} 12:30`,
+            role: 'AGENT_2',
+            userName: '2-Agent (Jamshid)',
+            category: 'Tushlik',
+            amount: 45000,
+            note: 'Tushlik ovqat'
+          }
+        ],
+        draftOrder: {
+          shopName: 'Baraka Market',
+          date: today,
+          paymentType: 'Naqd',
+          selectedProductId: 'p_1',
+          qty: 4,
+          customSellPrice: 150000,
+          cart: []
+        },
+        cloud: {
+          enabled: false,
+          url: '',
+          anonKey: '',
+          workspaceId: 'savdo_ombor_main',
+          lastSyncAt: ''
+        },
+        filters: {
+          sales: { open: false, date: today, payment: '', agent: '', shop: '' },
+          order: { open: false, date: '', payment: '', shop: '' },
+          stock: { open: false, search: '', level: '', logType: '' },
+          debts: { open: false, date: '', shop: '', agent: '', status: 'active' },
+          expense: { open: false, date: '', category: '', agent: '' },
+          settings: { open: false, shopSearch: '', prodSearch: '', prodStockFilter: '' }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const init = createInitialState();
+          saveState(init);
+          return init;
+        }
+        const parsed = JSON.parse(raw);
+        const defaults = createInitialState();
+        return {
+          ...defaults,
+          ...parsed,
+          agents: { ...defaults.agents, ...(parsed.agents || {}) },
+          draftOrder: { ...defaults.draftOrder, ...(parsed.draftOrder || {}) },
+          cloud: { ...defaults.cloud, ...(parsed.cloud || {}) },
+          filters: {
+            sales: { ...defaults.filters.sales, ...((parsed.filters || {}).sales || {}) },
+            order: { ...defaults.filters.order, ...((parsed.filters || {}).order || {}) },
+            stock: { ...defaults.filters.stock, ...((parsed.filters || {}).stock || {}) },
+            debts: { ...defaults.filters.debts, ...((parsed.filters || {}).debts || {}) },
+            expense: { ...defaults.filters.expense, ...((parsed.filters || {}).expense || {}) },
+            settings: { ...defaults.filters.settings, ...((parsed.filters || {}).settings || {}) }
+          }
+        };
+      } catch (err) {
+        return createInitialState();
+      }
+    }
+
+    function saveState(nextState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+        scheduleCloudPush();
+      } catch (err) {
+        showToast('Xotirada saqlashda xatolik!', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 1B. SUPABASE REALTIME CLOUD SYNC ENGINE (MULTI-DEVICE / MULTI-REGION)
+    // =========================================================================
+    const CLOUD_CLIENT_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
+    let cloudSocket = null;
+    let cloudPollTimer = null;
+    let cloudPushTimer = null;
+    let isApplyingRemoteState = false;
+    let lastRemoteVersion = 0;
+
+    function updateCloudBadge(mode = 'offline') {
+      const badge = document.getElementById('cloud-status-badge');
+      if (!badge) return;
+      if (mode === 'live') {
+        badge.textContent = 'Live Cloud';
+        badge.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-emerald-300 text-teal-950 border border-emerald-200';
+      } else if (mode === 'syncing') {
+        badge.textContent = 'Sync...';
+        badge.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-300 text-slate-900 border border-amber-200';
+      } else {
+        badge.textContent = 'Offline';
+        badge.className = 'text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30';
+      }
+    }
+
+    function hasCloudConfig() {
+      const c = state && state.cloud;
+      return Boolean(c && c.enabled && c.url && c.anonKey && c.workspaceId);
+    }
+
+    function getCleanSupabaseUrl() {
+      return String(state.cloud.url || '').trim().replace(/\/+$/, '');
+    }
+
+    function buildSharedPayload(srcState) {
+      return {
+        updatedAt: Date.now(),
+        updatedByRole: srcState.currentRole,
+        updatedByDevice: CLOUD_CLIENT_ID,
+        agents: srcState.agents,
+        shops: srcState.shops,
+        products: srcState.products,
+        orders: srcState.orders,
+        stockLogs: srcState.stockLogs,
+        expenses: srcState.expenses
+      };
+    }
+
+    function mergeRemoteSharedData(remoteData) {
+      if (!remoteData || typeof remoteData !== 'object') return false;
+      const incomingVersion = Number(remoteData.updatedAt || 0);
+      if (remoteData.updatedByDevice === CLOUD_CLIENT_ID) return false;
+      if (incomingVersion && incomingVersion <= lastRemoteVersion) return false;
+
+      lastRemoteVersion = incomingVersion || Date.now();
+      const defaults = createInitialState();
+
+      // Keep local role, activeTab, draftOrder, filters, and local cloud credentials intact,
+      // while applying shared business data (products, stock, orders, debts, expenses, shops, agents)
+      isApplyingRemoteState = true;
+      state = {
+        ...state,
+        agents: { ...defaults.agents, ...(remoteData.agents || {}) },
+        shops: Array.isArray(remoteData.shops) ? remoteData.shops : state.shops,
+        products: Array.isArray(remoteData.products) ? remoteData.products : state.products,
+        orders: Array.isArray(remoteData.orders) ? remoteData.orders : state.orders,
+        stockLogs: Array.isArray(remoteData.stockLogs) ? remoteData.stockLogs : state.stockLogs,
+        expenses: Array.isArray(remoteData.expenses) ? remoteData.expenses : state.expenses,
+        cloud: {
+          ...state.cloud,
+          lastSyncAt: getNowTimeStr()
+        }
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      isApplyingRemoteState = false;
+      return true;
+    }
+
+    async function pushStateToCloud(showFeedback = false) {
+      if (!hasCloudConfig() || isApplyingRemoteState) return;
+      const baseUrl = getCleanSupabaseUrl();
+      const apiKey = String(state.cloud.anonKey || '').trim();
+      const wsId = String(state.cloud.workspaceId || 'savdo_ombor_main').trim();
+      const payloadData = buildSharedPayload(state);
+      lastRemoteVersion = payloadData.updatedAt;
+
+      updateCloudBadge('syncing');
+      try {
+        const res = await fetch(`${baseUrl}/rest/v1/workspace_state?on_conflict=workspace_id`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': apiKey,
+            'Authorization': `Bearer ${apiKey}`,
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
+            workspace_id: wsId,
+            state_data: payloadData,
+            updated_at: new Date().toISOString()
+          }])
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        state.cloud.lastSyncAt = getNowTimeStr();
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+        updateCloudBadge('live');
+        if (showFeedback) {
+          showToast('Ma'lumotlar umumiy bazaga yuborildi (Live Cloud)');
+        }
+      } catch (err) {
+        updateCloudBadge('offline');
+        if (showFeedback) {
+          showToast('Bulutga yuborishda xatolik: URL, API Key va SQL jadvalni tekshiring', 'error');
+        }
+      }
+    }
+
+    async function pullStateFromCloud(showFeedback = false) {
+      if (!hasCloudConfig()) return;
+      const baseUrl = getCleanSupabaseUrl();
+      const apiKey = String(state.cloud.anonKey || '').trim();
+      const wsId = encodeURIComponent(String(state.cloud.workspaceId || 'savdo_ombor_main').trim());
+
+      try {
+        const res = await fetch(`${baseUrl}/rest/v1/workspace_state?workspace_id=eq.${wsId}&select=state_data,updated_at`, {
+          method: 'GET',
+          headers: {
+            'apikey': apiKey,
+            'Authorization': `Bearer ${apiKey}`
+          }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0 && rows[0].state_data) {
+          const changed = mergeRemoteSharedData(rows[0].state_data);
+          updateCloudBadge('live');
+          if (changed) {
+            renderAll();
+            showToast('Yangi ma'lumotlar bazadan yangilandi', 'info');
+          } else if (showFeedback) {
+            showToast('Baza bilan sinxronlandi (eng so'nggi holat)');
+          }
+        } else if (showFeedback) {
+          await pushStateToCloud(true);
+        }
+      } catch (err) {
+        updateCloudBadge('offline');
+        if (showFeedback) {
+          showToast('Bazadan o'qishda xatolik yuz berdi', 'error');
+        }
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!hasCloudConfig() || isApplyingRemoteState) return;
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => {
+        pushStateToCloud(false);
+      }, 250);
+    }
+
+    function connectCloudRealtime() {
+      if (cloudSocket) {
+        try { cloudSocket.close(); } catch (e) {}
+        cloudSocket = null;
+      }
+      clearInterval(cloudPollTimer);
+      cloudPollTimer = null;
+
+      if (!hasCloudConfig()) {
+        updateCloudBadge('offline');
+        return;
+      }
+
+      const baseUrl = getCleanSupabaseUrl();
+      const apiKey = String(state.cloud.anonKey || '').trim();
+      const wsId = String(state.cloud.workspaceId || 'savdo_ombor_main').trim();
+      const wsUrl = baseUrl.replace(/^https?:\/\//, 'wss://') + `/realtime/v1/websocket?apikey=${encodeURIComponent(apiKey)}&vsn=1.0.0`;
+
+      try {
+        cloudSocket = new WebSocket(wsUrl);
+        cloudSocket.onopen = () => {
+          updateCloudBadge('live');
+          const joinMsg = {
+            topic: 'realtime:public:workspace_state',
+            event: 'phx_join',
+            payload: {
+              config: {
+                postgres_changes: [
+                  { event: '*', schema: 'public', table: 'workspace_state', filter: `workspace_id=eq.${wsId}` }
+                ]
+              }
+            },
+            ref: '1'
+          };
+          cloudSocket.send(JSON.stringify(joinMsg));
+        };
+        cloudSocket.onmessage = (evt) => {
+          try {
+            const msg = JSON.parse(evt.data);
+            const record = msg && msg.payload && msg.payload.data && msg.payload.data.record;
+            if (record && record.state_data) {
+              const changed = mergeRemoteSharedData(record.state_data);
+              if (changed) {
+                renderAll();
+                showToast('Agentdan yangi buyurtma / ombor o'zgarishi keldi!', 'info');
+              }
+            }
+          } catch (e) {}
+        };
+        cloudSocket.onclose = () => {
+          updateCloudBadge(hasCloudConfig() ? 'live' : 'offline');
+        };
+      } catch (e) {
+        updateCloudBadge('live');
+      }
+
+      // Reliable polling fallback every 7 seconds for mobile networks / captive portals
+      cloudPollTimer = setInterval(() => {
+        pullStateFromCloud(false);
+      }, 7000);
+    }
+
+
+    let state = loadState();
+
+    // =========================================================================
+    // 2. TOAST, ROLE & MODAL HELPERS
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-400/50',
+        error: 'bg-rose-700 text-white border-rose-300/50',
+        info: 'bg-teal-900 text-white border-teal-300/50'
+      };
+      container.innerHTML = `
+        <div class="toast-enter px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-semibold flex items-center gap-2 ${styles[type] || styles.success}">
+          <span>${type === 'error' ? '⚠️' : type === 'info' ? 'ℹ️' : '✅'}</span>
+          <span>${escapeHtml(message)}</span>
+        </div>
+      `;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        container.innerHTML = '';
+      }, 2800);
+    }
+
+    function getRoleLabel(role) {
+      if (role === 'ADMIN') return 'ADMIN (Supervayzer)';
+      if (role === 'AGENT_1') return state.agents.AGENT_1 || '1-Agent';
+      if (role === 'AGENT_2') return state.agents.AGENT_2 || '2-Agent';
+      return 'Foydalanuvchi';
+    }
+
+    function toggleSectionFilter(sectionKey) {
+      state.filters[sectionKey].open = !state.filters[sectionKey].open;
+      saveState(state);
+      renderContent();
+    }
+
+    function updateSectionFilter(sectionKey, field, value) {
+      state.filters[sectionKey][field] = value;
+      saveState(state);
+      renderContent();
+    }
+
+    function resetSectionFilter(sectionKey, defaultsObj) {
+      state.filters[sectionKey] = { ...state.filters[sectionKey], ...defaultsObj };
+      saveState(state);
+      renderContent();
+      showToast('Filtr tozalandi', 'info');
+    }
+
+    function openRoleModal() {
+      const modal = document.getElementById('role-modal');
+      const list = document.getElementById('role-options-list');
+      const profiles = [
+        {
+          id: 'ADMIN',
+          title: 'ADMIN (Supervayzer)',
+          desc: 'Barcha sotuvlar, sof foyda, qarzlar, ombor kirim-chiqimi va sozlamalar',
+          badge: 'Supervayzer',
+          badgeClass: 'bg-amber-100 text-amber-800'
+        },
+        {
+          id: 'AGENT_1',
+          title: state.agents.AGENT_1 || '1-Agent',
+          desc: 'Buyurtma berish, qarzlar, xarajat kiritish va shaxsiy sotuvlar',
+          badge: 'Agent 1',
+          badgeClass: 'bg-teal-100 text-teal-800'
+        },
+        {
+          id: 'AGENT_2',
+          title: state.agents.AGENT_2 || '2-Agent',
+          desc: 'Buyurtma berish, qarzlar, xarajat kiritish va shaxsiy sotuvlar',
+          badge: 'Agent 2',
+          badgeClass: 'bg-sky-100 text-sky-800'
+        }
+      ];
+
+      list.innerHTML = profiles.map((p) => {
+        const active = state.currentRole === p.id;
+        return `
+          <button
+            type="button"
+            onclick="selectRole('${p.id}')"
+            class="w-full text-left p-3.5 rounded-2xl border transition flex items-start justify-between gap-3 ${
+              active ? 'border-teal-600 bg-teal-50/70' : 'border-slate-200 hover:border-slate-300 bg-white'
+            }"
+          >
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-sm text-slate-900">${escapeHtml(p.title)}</span>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${p.badgeClass}">${p.badge}</span>
+              </div>
+              <p class="text-xs text-slate-500 leading-relaxed">${escapeHtml(p.desc)}</p>
+            </div>
+            <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 ${
+              active ? 'border-teal-600 bg-teal-600' : 'border-slate-300'
+            }">
+              ${active ? '<span class="w-2 h-2 rounded-full bg-white"></span>' : ''}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeRoleModal() {
+      document.getElementById('role-modal').classList.add('hidden');
+    }
+
+    function normalizeTabForRole() {
+      const allowed = getVisibleTabsForRole(state.currentRole).map((t) => t.id);
+      if (!allowed.includes(state.activeTab)) {
+        state.activeTab = 'sales';
+      }
+    }
+
+    function selectRole(role) {
+      state.currentRole = role;
+      shopDropdownOpen = false;
+      normalizeTabForRole();
+      saveState(state);
+      closeRoleModal();
+      renderAll();
+      showToast(`${getRoleLabel(role)} profiliga o'tildi`, 'info');
+    }
+
+    function openActionModal(title, bodyHtml) {
+      document.getElementById('action-modal-title').textContent = title;
+      document.getElementById('action-modal-body').innerHTML = bodyHtml;
+      document.getElementById('action-modal').classList.remove('hidden');
+    }
+
+    function closeActionModal() {
+      document.getElementById('action-modal').classList.add('hidden');
+    }
+
+    function renderFilterToggleButton(sectionKey, activeCount) {
+      const isOpen = state.filters[sectionKey].open;
+      return `
+        <button
+          type="button"
+          onclick="toggleSectionFilter('${sectionKey}')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition shrink-0 ${
+            isOpen || activeCount > 0
+              ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+          }"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          <span>Filtr${activeCount > 0 ? ` (${activeCount})` : ''}</span>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 3. SECTION 1: SOTUV
+    // =========================================================================
+    function renderSalesTab() {
+      const f = state.filters.sales;
+      const isAdmin = state.currentRole === 'ADMIN';
+      const activeFiltersCount = [f.date, f.payment, f.agent, f.shop].filter(Boolean).length;
+
+      const filteredOrders = state.orders.filter((o) => {
+        if (!isAdmin && o.role !== state.currentRole) return false;
+        if (f.date && o.date !== f.date) return false;
+        if (f.payment && o.paymentType !== f.payment) return false;
+        if (f.agent && o.role !== f.agent) return false;
+        if (f.shop && o.shopName !== f.shop) return false;
+        return true;
+      });
+
+      const filteredExpenses = state.expenses.filter((e) => {
+        if (!isAdmin && e.role !== state.currentRole) return false;
+        if (f.date && e.date !== f.date) return false;
+        if (f.agent && e.role !== f.agent) return false;
+        return true;
+      });
+
+      const revenue = filteredOrders.reduce((s, o) => s + o.totalAmount, 0);
+      const grossProfit = filteredOrders.reduce((s, o) => s + o.profit, 0);
+      const totalExp = filteredExpenses.reduce((s, e) => s + e.amount, 0);
+      const netProfit = grossProfit - totalExp;
+
+      const byPayment = { Naqd: 0, Click: 0, Qarz: 0 };
+      filteredOrders.forEach((o) => {
+        byPayment[o.paymentType] = (byPayment[o.paymentType] || 0) + o.totalAmount;
+      });
+
+      return `
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Sotuvlar va Foyda</h2>
+              <p class="text-[11px] text-slate-500">${f.date ? `Sana: ${escapeHtml(f.date)}` : 'Barcha sanalar bo\'yicha'}</p>
+            </div>
+            ${renderFilterToggleButton('sales', activeFiltersCount)}
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
+                  <input
+                    type="date"
+                    value="${escapeHtml(f.date)}"
+                    onchange="updateSectionFilter('sales', 'date', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">To'lov turi</label>
+                  <select
+                    onchange="updateSectionFilter('sales', 'payment', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold"
+                  >
+                    <option value="">Barchasi</option>
+                    <option value="Naqd" ${f.payment === 'Naqd' ? 'selected' : ''}>💵 Naqd</option>
+                    <option value="Click" ${f.payment === 'Click' ? 'selected' : ''}>💳 Click</option>
+                    <option value="Qarz" ${f.payment === 'Qarz' ? 'selected' : ''}>📝 Qarz</option>
+                  </select>
+                </div>
+                ${isAdmin ? `
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Agent</label>
+                    <select
+                      onchange="updateSectionFilter('sales', 'agent', this.value)"
+                      class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold"
+                    >
+                      <option value="">Barcha agentlar</option>
+                      <option value="AGENT_1" ${f.agent === 'AGENT_1' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_1)}</option>
+                      <option value="AGENT_2" ${f.agent === 'AGENT_2' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_2)}</option>
+                    </select>
+                  </div>
+                ` : ''}
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon</label>
+                  <select
+                    onchange="updateSectionFilter('sales', 'shop', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold"
+                  >
+                    <option value="">Barcha do'konlar</option>
+                    ${state.shops.map((s) => `
+                      <option value="${escapeHtml(s.name)}" ${f.shop === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('sales', { date: '', payment: '', agent: '', shop: '' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Filtrni tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-teal-50 border border-teal-100">
+              <p class="text-[11px] font-semibold text-teal-700">Jami sotuv</p>
+              <p class="text-sm font-extrabold text-teal-950 mt-0.5">${formatSom(revenue)}</p>
+              <p class="text-[10px] text-teal-700/80 mt-0.5">${filteredOrders.length} ta buyurtma</p>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-rose-50 border border-rose-100">
+              <p class="text-[11px] font-semibold text-rose-700">Jami xarajat</p>
+              <p class="text-sm font-extrabold text-rose-950 mt-0.5">${formatSom(totalExp)}</p>
+              <p class="text-[10px] text-rose-700/80 mt-0.5">${filteredExpenses.length} ta xarajat</p>
+            </div>
+
+            ${isAdmin ? `
+              <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-100">
+                <p class="text-[11px] font-semibold text-emerald-700">Yalpi foyda</p>
+                <p class="text-sm font-extrabold text-emerald-950 mt-0.5">${formatSom(grossProfit)}</p>
+                <p class="text-[10px] text-emerald-700/80 mt-0.5">Ustama daromad</p>
+              </div>
+              <div class="p-3 rounded-2xl border ${netProfit >= 0 ? 'bg-slate-900 text-white border-slate-900' : 'bg-rose-900 text-white border-rose-900'}">
+                <p class="text-[11px] font-semibold opacity-80">SOF FOYDA</p>
+                <p class="text-sm font-extrabold mt-0.5">${formatSom(netProfit)}</p>
+                <p class="text-[10px] opacity-75 mt-0.5">Foyda - Xarajat</p>
+              </div>
+            ` : `
+              <div class="p-3 rounded-2xl bg-blue-50 border border-blue-100">
+                <p class="text-[11px] font-semibold text-blue-700">Naqd + Click</p>
+                <p class="text-sm font-extrabold text-blue-950 mt-0.5">${formatSom(byPayment.Naqd + byPayment.Click)}</p>
+              </div>
+              <div class="p-3 rounded-2xl bg-amber-50 border border-amber-100">
+                <p class="text-[11px] font-semibold text-amber-700">Qarzga savdo</p>
+                <p class="text-sm font-extrabold text-amber-950 mt-0.5">${formatSom(byPayment.Qarz)}</p>
+              </div>
+            `}
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center pt-1">
+            <div class="p-2 rounded-xl bg-emerald-50/70 border border-emerald-100">
+              <p class="text-[10px] font-bold text-emerald-800">💵 Naqd</p>
+              <p class="text-[11px] font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Naqd)}</p>
+            </div>
+            <div class="p-2 rounded-xl bg-blue-50/70 border border-blue-100">
+              <p class="text-[10px] font-bold text-blue-800">💳 Click</p>
+              <p class="text-[11px] font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Click)}</p>
+            </div>
+            <div class="p-2 rounded-xl bg-amber-50/70 border border-amber-100">
+              <p class="text-[10px] font-bold text-amber-800">📝 Qarz</p>
+              <p class="text-[11px] font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Qarz)}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Sotilgan yuklar ro'yxati</h3>
+            <span class="text-[11px] text-slate-500 font-semibold">${filteredOrders.length} ta</span>
+          </div>
+
+          ${filteredOrders.length === 0 ? `
+            <p class="text-xs text-slate-400 text-center py-5">Tanlangan filtr bo'yicha sotuvlar topilmadi.</p>
+          ` : `
+            <div class="space-y-2.5">
+              ${filteredOrders.map((ord) => {
+                const badgeColor =
+                  ord.paymentType === 'Naqd'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : ord.paymentType === 'Click'
+                    ? 'bg-blue-100 text-blue-800'
+                    : 'bg-amber-100 text-amber-800';
+
+                return `
+                  <div class="p-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.shopName)}</p>
+                        <p class="text-[11px] text-slate-500">${escapeHtml(ord.date)} • ${escapeHtml(ord.agentName)}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeColor}">
+                          ${escapeHtml(ord.paymentType)}
+                        </span>
+                        <button
+                          type="button"
+                          onclick="openEditOrderModal('${ord.id}')"
+                          class="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-teal-800 hover:bg-teal-50 shadow-sm"
+                        >
+                          ✏️ Narx / Tahrir
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="text-xs text-slate-700 space-y-1 bg-white p-2.5 rounded-xl border border-slate-100">
+                      ${ord.items.map((it) => `
+                        <div class="flex justify-between text-[11px]">
+                          <span class="truncate pr-2">• ${escapeHtml(it.name)} × <strong>${it.qty}</strong></span>
+                          <span class="font-semibold shrink-0">${formatSom(it.qty * it.sellPrice)}</span>
+                        </div>
+                      `).join('')}
+                    </div>
+
+                    <div class="flex items-center justify-between text-xs pt-0.5">
+                      <div>
+                        <span class="text-slate-500">Jami: </span>
+                        <strong class="text-slate-900 font-extrabold">${formatSom(ord.totalAmount)}</strong>
+                        ${isAdmin ? `<span class="text-[11px] text-emerald-700 font-bold ml-1.5">(+${formatSom(ord.profit)})</span>` : ''}
+                      </div>
+                      ${ord.debtRemaining > 0 ? `
+                        <span class="text-[11px] font-bold text-rose-600">Qarz: ${formatSom(ord.debtRemaining)}</span>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function openEditOrderModal(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      openActionModal(
+        `✏️ Buyurtma narxini tahrirlash (${ord.shopName})`,
+        `
+          <form onsubmit="submitEditOrder(event, '${ord.id}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sana</label>
+                <input
+                  id="edit-ord-date"
+                  type="date"
+                  value="${escapeHtml(ord.date)}"
+                  required
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">To'lov turi</label>
+                <select
+                  id="edit-ord-payment"
+                  class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold"
+                >
+                  <option value="Naqd" ${ord.paymentType === 'Naqd' ? 'selected' : ''}>💵 Naqd</option>
+                  <option value="Click" ${ord.paymentType === 'Click' ? 'selected' : ''}>💳 Click</option>
+                  <option value="Qarz" ${ord.paymentType === 'Qarz' ? 'selected' : ''}>📝 Qarz</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <p class="text-xs font-bold text-slate-800">Mahsulot narxlari va miqdorini tahrirlash:</p>
+              ${ord.items.map((it, idx) => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <p class="text-xs font-bold text-slate-900">${escapeHtml(it.name)}</p>
+                  <div class="grid grid-cols-2 gap-2">
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Miqdori</label>
+                      <input
+                        id="edit-ord-qty-${idx}"
+                        type="number"
+                        min="1"
+                        required
+                        value="${it.qty}"
+                        class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">1 dona/karobka narxi (so'm)</label>
+                      <input
+                        id="edit-ord-price-${idx}"
+                        type="number"
+                        min="0"
+                        required
+                        value="${it.sellPrice}"
+                        class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-teal-800"
+                      />
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button
+                type="submit"
+                class="flex-1 py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
+              >
+                💾 O'zgarishlarni saqlash
+              </button>
+              <button
+                type="button"
+                onclick="deleteOrderAndRestoreStock('${ord.id}')"
+                class="px-3.5 py-3 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold"
+              >
+                🗑 O'chirish
+              </button>
+            </div>
+          </form>
+        `
+      );
+    }
+
+    function submitEditOrder(event, orderId) {
+      event.preventDefault();
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      const newDate = document.getElementById('edit-ord-date').value || ord.date;
+      const newPayment = document.getElementById('edit-ord-payment').value;
+
+      for (let i = 0; i < ord.items.length; i++) {
+        const item = ord.items[i];
+        const newQty = Math.max(1, parseInt(document.getElementById(`edit-ord-qty-${i}`).value, 10) || 1);
+        const prod = state.products.find((p) => p.id === item.productId);
+        const diff = newQty - item.qty;
+        if (prod && diff > 0 && prod.stock < diff) {
+          showToast(`Omborda ${item.name} yetarli emas! (Mavjud: ${prod.stock})`, 'error');
+          return;
+        }
+      }
+
+      let newTotal = 0;
+      let newProfit = 0;
+
+      ord.items.forEach((item, i) => {
+        const newQty = Math.max(1, parseInt(document.getElementById(`edit-ord-qty-${i}`).value, 10) || 1);
+        const newPrice = Math.max(0, parseFloat(document.getElementById(`edit-ord-price-${i}`).value) || 0);
+        const diff = newQty - item.qty;
+        const prod = state.products.find((p) => p.id === item.productId);
+
+        if (prod && diff !== 0) {
+          prod.stock -= diff;
+          state.stockLogs.unshift({
+            id: `log_${Date.now()}_${i}`,
+            date: getNowTimeStr(),
+            type: diff > 0 ? 'CHIQIM' : 'KIRIM',
+            productName: prod.name,
+            qty: Math.abs(diff),
+            note: `Buyurtma #${ord.id} tahrirlandi (${ord.shopName})`
+          });
+        }
+
+        item.qty = newQty;
+        item.sellPrice = newPrice;
+        newTotal += newQty * newPrice;
+        newProfit += newQty * (newPrice - item.costPrice);
+      });
+
+      ord.date = newDate;
+      ord.paymentType = newPayment;
+      ord.totalAmount = newTotal;
+      ord.profit = newProfit;
+
+      const alreadyPaidFromDebts = (ord.debtPayments || []).reduce((s, p) => s + p.amount, 0);
+      if (newPayment === 'Qarz') {
+        ord.paidAmount = Math.min(newTotal, alreadyPaidFromDebts);
+        ord.debtRemaining = Math.max(0, newTotal - ord.paidAmount);
+      } else {
+        ord.paidAmount = newTotal;
+        ord.debtRemaining = 0;
+      }
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast('Buyurtma narxi va ma\'lumotlari yangilandi!');
+    }
+
+    function deleteOrderAndRestoreStock(orderId) {
+      const idx = state.orders.findIndex((o) => o.id === orderId);
+      if (idx === -1) return;
+      const ord = state.orders[idx];
+
+      ord.items.forEach((item) => {
+        const prod = state.products.find((p) => p.id === item.productId);
+        if (prod) {
+          prod.stock += item.qty;
+          state.stockLogs.unshift({
+            id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+            date: getNowTimeStr(),
+            type: 'KIRIM',
+            productName: prod.name,
+            qty: item.qty,
+            note: `Buyurtma #${ord.id} bekor qilindi (${ord.shopName})`
+          });
+        }
+      });
+
+      state.orders.splice(idx, 1);
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast('Buyurtma o\'chirildi va mahsulotlar omborga qaytarildi', 'info');
+    }
+
+    // =========================================================================
+    // 4. SECTION 2: BUYURTMA (SEARCHABLE SHOP DROP LIST FOR AGENT & ADMIN)
+    // =========================================================================
+    function renderOrderTab() {
+      const draft = state.draftOrder;
+      const availableProducts = state.products;
+      const selectedProd = availableProducts.find((p) => p.id === draft.selectedProductId) || availableProducts[0];
+      const currentUnitPrice = draft.customSellPrice !== undefined && draft.customSellPrice !== null
+        ? draft.customSellPrice
+        : (selectedProd ? selectedProd.sellPrice : 0);
+
+      const cartSubtotal = draft.cart.reduce((sum, item) => sum + item.qty * item.sellPrice, 0);
+      const cartProfit = draft.cart.reduce((sum, item) => sum + item.qty * (item.sellPrice - item.costPrice), 0);
+
+      const paymentMethods = [
+        { id: 'Naqd', label: 'Naqd', icon: '💵' },
+        { id: 'Click', label: 'Click', icon: '💳' },
+        { id: 'Qarz', label: 'Qarz', icon: '📝' }
+      ];
+
+      const f = state.filters.order;
+      const activeFiltersCount = [f.date, f.payment, f.shop].filter(Boolean).length;
+      const visibleOrders = state.orders.filter((o) => {
+        if (state.currentRole !== 'ADMIN' && o.role !== state.currentRole) return false;
+        if (f.date && o.date !== f.date) return false;
+        if (f.payment && o.paymentType !== f.payment) return false;
+        if (f.shop && o.shopName !== f.shop) return false;
+        return true;
+      });
+
+      const matchedShops = getMatchingShops(draft.shopName || '');
+
+      return `
+        <section class="material-card p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Yangi buyurtma yaratish</h2>
+            <span class="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full">
+              ${escapeHtml(getRoleLabel(state.currentRole))}
+            </span>
+          </div>
+
+          <!-- Searchable Drop List for Shop Name (Agent & ADMIN) -->
+          <div class="space-y-1.5 relative" id="shop-combobox-container">
+            <div class="flex items-center justify-between gap-2">
+              <label for="shop-combobox-input" class="block text-xs font-semibold text-slate-600">Do'kon (Magazin)</label>
+              ${state.currentRole !== 'ADMIN' ? `
+                <button
+                  type="button"
+                  onclick="openAddShopModal()"
+                  class="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-sm shrink-0"
+                >
+                  + Yangi do'kon
+                </button>
+              ` : ''}
+            </div>
+
+            <div class="relative flex items-center">
+              <input
+                id="shop-combobox-input"
+                type="text"
+                autocomplete="off"
+                value="${escapeHtml(draft.shopName || '')}"
+                onfocus="openShopDropList()"
+                oninput="onShopComboboxInput(this.value)"
+                placeholder="Magazin harflarini kiriting yoki ro'yxatdan tanlang..."
+                class="w-full rounded-xl border border-slate-200 bg-white pr-16 pl-3 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+              <div class="absolute right-1.5 flex items-center gap-1">
+                ${draft.shopName ? `
+                  <button
+                    type="button"
+                    onclick="clearShopCombobox()"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-100 text-xs font-bold"
+                    title="Tozalash"
+                  >×</button>
+                ` : ''}
+                <button
+                  type="button"
+                  onclick="toggleShopDropList()"
+                  class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100"
+                  title="Ro'yxatni ochish/yopish"
+                >
+                  <svg class="w-4 h-4 transition-transform ${shopDropdownOpen ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            ${shopDropdownOpen ? `
+              <div
+                id="shop-drop-list"
+                class="mt-1 rounded-2xl border border-slate-200 bg-white shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 z-20"
+              >
+                ${matchedShops.length === 0 ? `
+                  <div class="p-3 text-xs text-slate-500 flex items-center justify-between gap-2">
+                    <span>Mos magazin topilmadi. Kiritilgan nom ishlatiladi: <strong class="text-slate-900">${escapeHtml(draft.shopName)}</strong></span>
+                    <button
+                      type="button"
+                      onclick="closeShopDropList()"
+                      class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 font-bold text-[11px] shrink-0"
+                    >Tanlash</button>
+                  </div>
+                ` : matchedShops.map((shop) => {
+                  const isSelected = normalizeUzText(draft.shopName) === normalizeUzText(shop.name);
+                  return `
+                    <button
+                      type="button"
+                      onclick="selectShopFromDropList('${escapeHtml(shop.id)}')"
+                      class="w-full text-left px-3 py-2.5 hover:bg-teal-50/80 active:bg-teal-100 transition flex items-start justify-between gap-2 ${
+                        isSelected ? 'bg-teal-50/60' : ''
+                      }"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(shop.name)}</p>
+                        <p class="text-[11px] text-slate-500 truncate">
+                          ${shop.address ? `📍 ${escapeHtml(shop.address)}` : 'Manzil ko\'rsatilmagan'}
+                          ${shop.phone ? ` • 📞 ${escapeHtml(shop.phone)}` : ''}
+                        </p>
+                      </div>
+                      ${isSelected ? '<span class="text-xs font-extrabold text-teal-700 shrink-0">✓</span>' : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Buyurtma sanasi</label>
+              <input
+                type="date"
+                value="${escapeHtml(draft.date)}"
+                onchange="updateDraftField('date', this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">To'lov usuli</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${paymentMethods.map((pm) => {
+                  const active = draft.paymentType === pm.id;
+                  return `
+                    <button
+                      type="button"
+                      onclick="updateDraftField('paymentType', '${pm.id}')"
+                      class="py-2 px-1.5 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1 ${
+                        active
+                          ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }"
+                    >
+                      <span>${pm.icon}</span>
+                      <span>${pm.label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Mahsulot qo'shish</h3>
+            <span class="text-xs text-slate-500">${availableProducts.length} xil mahsulot</span>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mahsulotni tanlang</label>
+            <select
+              onchange="onSelectOrderProduct(this.value)"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            >
+              ${availableProducts.map((p) => {
+                const reservedInCart = getCartQtyForProduct(p.id);
+                const remaining = Math.max(0, p.stock - reservedInCart);
+                return `
+                  <option value="${p.id}" ${selectedProd && selectedProd.id === p.id ? 'selected' : ''}>
+                    ${escapeHtml(p.name)} — Qoldiq: ${remaining} | ${formatSom(p.sellPrice)}
+                  </option>
+                `;
+              }).join('')}
+            </select>
+          </div>
+
+          ${selectedProd ? (() => {
+            const reservedInCart = getCartQtyForProduct(selectedProd.id);
+            const remaining = Math.max(0, selectedProd.stock - reservedInCart);
+            return `
+              <div class="bg-slate-50 rounded-2xl p-2.5 flex items-center justify-between border border-slate-200/70">
+                <div>
+                  <p class="text-[11px] font-semibold text-slate-600">Omborda mavjud:</p>
+                  <p class="text-xs font-extrabold ${remaining > 10 ? 'text-emerald-700' : remaining > 0 ? 'text-amber-600' : 'text-rose-600'}">
+                    ${remaining} ta <span class="font-normal text-slate-500">(Jami: ${selectedProd.stock})</span>
+                  </p>
+                </div>
+                <div class="text-right">
+                  <p class="text-[10px] text-slate-500">Standart narx</p>
+                  <p class="text-xs font-bold text-slate-800">${formatSom(selectedProd.sellPrice)}</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Miqdori (maks: ${Math.max(0, remaining)})</label>
+                  <input
+                    id="order-qty-input"
+                    type="number"
+                    min="1"
+                    max="${Math.max(1, remaining)}"
+                    value="${draft.qty}"
+                    onfocus="this.select()"
+                    oninput="onOrderQtyInput(this, ${remaining})"
+                    onblur="onOrderQtyBlur(this, ${remaining})"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sotish narxi (min: ${formatSom(selectedProd.costPrice)})</label>
+                  <input
+                    id="order-price-input"
+                    type="number"
+                    min="${selectedProd.costPrice}"
+                    value="${currentUnitPrice}"
+                    onfocus="this.select()"
+                    oninput="onOrderPriceInput(this, ${selectedProd.costPrice})"
+                    onblur="onOrderPriceBlur(this, ${selectedProd.costPrice})"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                id="add-to-cart-btn"
+                type="button"
+                onclick="addItemToCart()"
+                ${remaining <= 0 ? 'disabled' : ''}
+                class="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-white transition shadow-sm flex items-center justify-center gap-1.5 ${
+                  remaining <= 0
+                    ? 'bg-slate-300 cursor-not-allowed'
+                    : 'bg-teal-700 hover:bg-teal-800 active:scale-[0.99]'
+                }"
+              >
+                <span id="add-to-cart-btn-text">+ Savatchaga qo'shish (${formatSom(draft.qty * currentUnitPrice)})</span>
+              </button>
+            `;
+          })() : ''}
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">
+              Savatcha <span class="text-teal-700">(${draft.cart.length} xil)</span>
+            </h3>
+            ${draft.cart.length > 0 ? `
+              <button type="button" onclick="clearDraftCart()" class="text-xs font-semibold text-rose-600 hover:underline">
+                Tozalash
+              </button>
+            ` : ''}
+          </div>
+
+          ${draft.cart.length === 0 ? `
+            <div class="text-center py-5 px-3 rounded-2xl bg-slate-50 border border-dashed border-slate-200">
+              <p class="text-xs font-medium text-slate-500">Savatcha bo'sh.</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Masalan: 4 ta karobka Qurut va 2 ta karobka Kukuruz qo'shing.</p>
+            </div>
+          ` : `
+            <div class="space-y-2">
+              ${draft.cart.map((item, idx) => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(item.name)}</p>
+                    <p class="text-[11px] text-slate-500">
+                      ${item.qty} × ${formatSom(item.sellPrice)} = <strong class="text-slate-800">${formatSom(item.qty * item.sellPrice)}</strong>
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onclick="adjustCartItemQty(${idx}, -1)"
+                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
+                    >-</button>
+                    <span class="w-6 text-center text-xs font-bold">${item.qty}</span>
+                    <button
+                      type="button"
+                      onclick="adjustCartItemQty(${idx}, 1)"
+                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
+                    >+</button>
+                    <button
+                      type="button"
+                      onclick="removeCartItem(${idx})"
+                      class="ml-1 w-7 h-7 rounded-lg bg-rose-50 text-rose-600 font-bold"
+                    >×</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="border-t border-slate-100 pt-3 space-y-1.5">
+              <div class="flex items-center justify-between text-sm">
+                <span class="font-semibold text-slate-600">Jami summa:</span>
+                <span class="font-extrabold text-teal-800 text-base">${formatSom(cartSubtotal)}</span>
+              </div>
+              ${state.currentRole === 'ADMIN' ? `
+                <div class="flex items-center justify-between text-xs text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-xl">
+                  <span>Yalpi foyda:</span>
+                  <span class="font-bold">${formatSom(cartProfit)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <button
+              type="button"
+              onclick="submitOrder()"
+              class="w-full py-3.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-extrabold text-sm shadow-md transition"
+            >
+              ✅ Buyurtmani tasdiqlash va ombordan ayirish
+            </button>
+          `}
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Buyurtmalar tarixi</h3>
+            ${renderFilterToggleButton('order', activeFiltersCount)}
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
+                  <input
+                    type="date"
+                    value="${escapeHtml(f.date)}"
+                    onchange="updateSectionFilter('order', 'date', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">To'lov turi</label>
+                  <select
+                    onchange="updateSectionFilter('order', 'payment', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barchasi</option>
+                    <option value="Naqd" ${f.payment === 'Naqd' ? 'selected' : ''}>Naqd</option>
+                    <option value="Click" ${f.payment === 'Click' ? 'selected' : ''}>Click</option>
+                    <option value="Qarz" ${f.payment === 'Qarz' ? 'selected' : ''}>Qarz</option>
+                  </select>
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon</label>
+                  <select
+                    onchange="updateSectionFilter('order', 'shop', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barcha do'konlar</option>
+                    ${state.shops.map((s) => `
+                      <option value="${escapeHtml(s.name)}" ${f.shop === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('order', { date: '', payment: '', shop: '' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${visibleOrders.length === 0 ? `
+            <p class="text-xs text-slate-400 py-3 text-center">Buyurtmalar topilmadi.</p>
+          ` : `
+            <div class="space-y-2">
+              ${visibleOrders.slice(0, 12).map((ord) => {
+                const badgeColor =
+                  ord.paymentType === 'Naqd'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : ord.paymentType === 'Click'
+                    ? 'bg-blue-100 text-blue-800'
+                    : 'bg-amber-100 text-amber-800';
+                return `
+                  <div class="p-3 rounded-2xl border border-slate-100 bg-slate-50/70 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.shopName)}</p>
+                        <p class="text-[11px] text-slate-500">${escapeHtml(ord.date)} • ${escapeHtml(ord.agentName)}</p>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeColor}">
+                          ${escapeHtml(ord.paymentType)}
+                        </span>
+                        <button
+                          type="button"
+                          onclick="openEditOrderModal('${ord.id}')"
+                          class="text-[11px] font-bold text-teal-700 bg-white border border-slate-200 px-2 py-0.5 rounded-lg"
+                        >
+                          ✏️
+                        </button>
+                      </div>
+                    </div>
+                    <div class="text-[11px] text-slate-600">
+                      ${ord.items.map((it) => `${escapeHtml(it.name)} × <strong>${it.qty}</strong>`).join(', ')}
+                    </div>
+                    <div class="flex justify-between text-xs pt-1 border-t border-slate-200/70">
+                      <span class="text-slate-500">Jami:</span>
+                      <span class="font-extrabold text-slate-900">${formatSom(ord.totalAmount)}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function openShopDropList() {
+      if (!shopDropdownOpen) {
+        shopDropdownOpen = true;
+        renderContent();
+        setTimeout(() => {
+          const inp = document.getElementById('shop-combobox-input');
+          if (inp) {
+            inp.focus();
+            const len = inp.value.length;
+            try { inp.setSelectionRange(len, len); } catch (e) {}
+          }
+        }, 0);
+      }
+    }
+
+    function closeShopDropList() {
+      if (shopDropdownOpen) {
+        shopDropdownOpen = false;
+        renderContent();
+      }
+    }
+
+    function toggleShopDropList() {
+      shopDropdownOpen = !shopDropdownOpen;
+      renderContent();
+      if (shopDropdownOpen) {
+        setTimeout(() => {
+          const inp = document.getElementById('shop-combobox-input');
+          if (inp) inp.focus();
+        }, 0);
+      }
+    }
+
+    function onShopComboboxInput(val) {
+      state.draftOrder.shopName = val;
+      shopDropdownOpen = true;
+      saveState(state);
+      renderContent();
+      setTimeout(() => {
+        const inp = document.getElementById('shop-combobox-input');
+        if (inp) {
+          inp.focus();
+          const len = inp.value.length;
+          try { inp.setSelectionRange(len, len); } catch (e) {}
+        }
+      }, 0);
+    }
+
+    function selectShopFromDropList(shopId) {
+      const shop = state.shops.find((s) => s.id === shopId);
+      if (!shop) return;
+      state.draftOrder.shopName = shop.name;
+      shopDropdownOpen = false;
+      saveState(state);
+      renderContent();
+    }
+
+    function clearShopCombobox() {
+      state.draftOrder.shopName = '';
+      shopDropdownOpen = true;
+      saveState(state);
+      renderContent();
+      setTimeout(() => {
+        const inp = document.getElementById('shop-combobox-input');
+        if (inp) inp.focus();
+      }, 0);
+    }
+
+    function getCartQtyForProduct(productId) {
+      return state.draftOrder.cart
+        .filter((c) => c.productId === productId)
+        .reduce((sum, c) => sum + c.qty, 0);
+    }
+
+
+    function syncAddToCartButtonPreview() {
+      const btnText = document.getElementById('add-to-cart-btn-text');
+      if (!btnText) return;
+      const draft = state.draftOrder;
+      const prod = state.products.find((p) => p.id === draft.selectedProductId) || state.products[0];
+      const qty = Math.max(1, parseInt(draft.qty, 10) || 1);
+      const unitPrice = draft.customSellPrice !== undefined && draft.customSellPrice !== null
+        ? Math.max(0, Number(draft.customSellPrice) || 0)
+        : (prod ? prod.sellPrice : 0);
+      btnText.textContent = `+ Savatchaga qo'shish (${formatSom(qty * unitPrice)})`;
+    }
+
+    function onOrderQtyInput(inputEl, maxAvailable) {
+      const raw = inputEl.value;
+      if (raw === '') {
+        state.draftOrder.qty = 1;
+        saveState(state);
+        syncAddToCartButtonPreview();
+        return;
+      }
+      let parsed = parseInt(raw, 10);
+      if (Number.isNaN(parsed)) return;
+      const cap = Math.max(1, Number(maxAvailable) || 1);
+      if (parsed > cap) {
+        parsed = cap;
+        inputEl.value = String(cap);
+        showToast(`Miqdor ombordagi qoldiqdan (${cap}) oshmaydi`, 'info');
+      }
+      state.draftOrder.qty = Math.max(1, parsed);
+      saveState(state);
+      syncAddToCartButtonPreview();
+    }
+
+    function onOrderQtyBlur(inputEl, maxAvailable) {
+      const cap = Math.max(1, Number(maxAvailable) || 1);
+      let parsed = parseInt(inputEl.value, 10);
+      if (Number.isNaN(parsed) || parsed < 1) parsed = 1;
+      if (parsed > cap) parsed = cap;
+      inputEl.value = String(parsed);
+      state.draftOrder.qty = parsed;
+      saveState(state);
+      syncAddToCartButtonPreview();
+    }
+
+    function onOrderPriceInput(inputEl, minCostPrice) {
+      const raw = inputEl.value;
+      const floor = Math.max(0, Number(minCostPrice) || 0);
+      if (raw === '') {
+        state.draftOrder.customSellPrice = floor;
+        saveState(state);
+        syncAddToCartButtonPreview();
+        return;
+      }
+      const parsed = parseFloat(raw);
+      if (Number.isNaN(parsed)) return;
+      state.draftOrder.customSellPrice = Math.max(0, parsed);
+      saveState(state);
+      syncAddToCartButtonPreview();
+    }
+
+    function onOrderPriceBlur(inputEl, minCostPrice) {
+      const floor = Math.max(0, Number(minCostPrice) || 0);
+      let parsed = parseFloat(inputEl.value);
+      if (Number.isNaN(parsed) || parsed < floor) {
+        parsed = floor;
+        inputEl.value = String(floor);
+        showToast(`Sotish narxi tannarxdan (${formatSom(floor)}) kam bo'lmasligi kerak`, 'info');
+      }
+      state.draftOrder.customSellPrice = parsed;
+      saveState(state);
+      syncAddToCartButtonPreview();
+    }
+
+    function updateDraftField(field, value) {
+      state.draftOrder[field] = value;
+      saveState(state);
+      if (field === 'paymentType' || field === 'qty' || field === 'customSellPrice') {
+        renderContent();
+      }
+    }
+
+    function onSelectOrderProduct(productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      state.draftOrder.selectedProductId = productId;
+      state.draftOrder.qty = 1;
+      state.draftOrder.customSellPrice = prod ? Math.max(prod.costPrice || 0, prod.sellPrice || 0) : 0;
+      saveState(state);
+      renderContent();
+    }
+
+    function addItemToCart() {
+      const draft = state.draftOrder;
+      const prod = state.products.find((p) => p.id === draft.selectedProductId);
+      if (!prod) return;
+
+      const alreadyInCart = getCartQtyForProduct(prod.id);
+      const available = Math.max(0, prod.stock - alreadyInCart);
+
+      let qty = Math.max(1, parseInt(draft.qty, 10) || 1);
+      if (qty > available) {
+        qty = available;
+      }
+
+      const rawPrice = draft.customSellPrice !== undefined && draft.customSellPrice !== null
+        ? Number(draft.customSellPrice)
+        : prod.sellPrice;
+      const minPrice = Math.max(0, Number(prod.costPrice) || 0);
+      const unitPrice = rawPrice < minPrice ? minPrice : Math.max(0, rawPrice);
+
+      if (available <= 0 || qty <= 0) {
+        showToast(`Omborda ${prod.name} qolmagan!`, 'error');
+        return;
+      }
+
+      const existingIdx = draft.cart.findIndex((i) => i.productId === prod.id && i.sellPrice === unitPrice);
+      if (existingIdx >= 0) {
+        draft.cart[existingIdx].qty += qty;
+      } else {
+        draft.cart.push({
+          productId: prod.id,
+          name: prod.name,
+          qty,
+          costPrice: prod.costPrice,
+          sellPrice: unitPrice
+        });
+      }
+
+      draft.qty = 1;
+      saveState(state);
+      renderContent();
+      showToast(`${prod.name} (${qty} ta) savatchaga qo'shildi`);
+    }
+
+    function adjustCartItemQty(index, delta) {
+      const item = state.draftOrder.cart[index];
+      if (!item) return;
+      const prod = state.products.find((p) => p.id === item.productId);
+      const maxStock = prod ? prod.stock : item.qty;
+      const nextQty = item.qty + delta;
+
+      if (nextQty <= 0) {
+        state.draftOrder.cart.splice(index, 1);
+      } else if (nextQty > maxStock) {
+        showToast(`Omborda maksimal ${maxStock} ta mavjud!`, 'error');
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+
+      saveState(state);
+      renderContent();
+    }
+
+    function removeCartItem(index) {
+      state.draftOrder.cart.splice(index, 1);
+      saveState(state);
+      renderContent();
+    }
+
+    function clearDraftCart() {
+      state.draftOrder.cart = [];
+      saveState(state);
+      renderContent();
+      showToast('Savatcha tozalandi', 'info');
+    }
+
+    function submitOrder() {
+      const draft = state.draftOrder;
+      const shopName = (draft.shopName || '').trim();
+      if (!shopName) {
+        showToast('Iltimos, do\'kon nomini tanlang yoki kiriting!', 'error');
+        return;
+      }
+      if (!draft.cart.length) {
+        showToast('Savatcha bo\'sh!', 'error');
+        return;
+      }
+
+      for (const item of draft.cart) {
+        const prod = state.products.find((p) => p.id === item.productId);
+        if (!prod || prod.stock < item.qty) {
+          showToast(`"${item.name}" uchun omborda yetarli qoldiq yo'q!`, 'error');
+          return;
+        }
+      }
+
+      const shopExists = state.shops.some((s) => s.name.toLowerCase() === shopName.toLowerCase());
+      if (!shopExists) {
+        state.shops.push({
+          id: `shop_${Date.now()}`,
+          name: shopName,
+          address: '',
+          phone: ''
+        });
+      }
+
+      let totalAmount = 0;
+      let totalProfit = 0;
+
+      draft.cart.forEach((item) => {
+        const prod = state.products.find((p) => p.id === item.productId);
+        prod.stock -= item.qty;
+        totalAmount += item.qty * item.sellPrice;
+        totalProfit += item.qty * (item.sellPrice - item.costPrice);
+
+        state.stockLogs.unshift({
+          id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          date: getNowTimeStr(),
+          type: 'CHIQIM',
+          productName: prod.name,
+          qty: item.qty,
+          note: `Sotuv (${shopName}) — ${getRoleLabel(state.currentRole)}`
+        });
+      });
+
+      const isDebt = draft.paymentType === 'Qarz';
+      const orderRecord = {
+        id: `ord_${Date.now().toString().slice(-6)}`,
+        date: draft.date || getTodayStr(),
+        createdAt: getNowTimeStr(),
+        role: state.currentRole,
+        agentName: getRoleLabel(state.currentRole),
+        shopName,
+        paymentType: draft.paymentType,
+        items: draft.cart.map((c) => ({ ...c })),
+        totalAmount,
+        paidAmount: isDebt ? 0 : totalAmount,
+        debtRemaining: isDebt ? totalAmount : 0,
+        profit: totalProfit,
+        debtPayments: []
+      };
+
+      state.orders.unshift(orderRecord);
+      state.draftOrder.cart = [];
+      state.draftOrder.qty = 1;
+      shopDropdownOpen = false;
+      saveState(state);
+      renderContent();
+      showToast(`Buyurtma saqlandi (${formatSom(totalAmount)})! Ombor yangilandi.`);
+    }
+
+    // =========================================================================
+    // 5. SECTION 3: OMBOR
+    // =========================================================================
+    function renderStockTab() {
+      const f = state.filters.stock;
+      const activeFiltersCount = [f.search, f.level, f.logType].filter(Boolean).length;
+
+      const filtered = state.products.filter((p) => {
+        if (f.search && !p.name.toLowerCase().includes(f.search.toLowerCase().trim())) return false;
+        if (f.level === 'low' && (p.stock > 15 || p.stock === 0)) return false;
+        if (f.level === 'out' && p.stock > 0) return false;
+        if (f.level === 'ok' && p.stock <= 15) return false;
+        return true;
+      });
+
+      const filteredLogs = state.stockLogs.filter((l) => {
+        if (f.logType && l.type !== f.logType) return false;
+        if (f.search && !l.productName.toLowerCase().includes(f.search.toLowerCase().trim())) return false;
+        return true;
+      });
+
+      const totalUnits = state.products.reduce((sum, p) => sum + p.stock, 0);
+      const totalCostValue = state.products.reduce((sum, p) => sum + p.stock * p.costPrice, 0);
+      const totalSellValue = state.products.reduce((sum, p) => sum + p.stock * p.sellPrice, 0);
+      const lowStockCount = state.products.filter((p) => p.stock <= 15).length;
+
+      return `
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <h2 class="text-sm font-bold text-slate-900">Ombor qoldig'i (Live)</h2>
+            </div>
+            ${renderFilterToggleButton('stock', activeFiltersCount)}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-teal-50/80 border border-teal-100">
+              <p class="text-[11px] font-medium text-teal-700">Jami qoldiq</p>
+              <p class="text-sm font-extrabold text-teal-950 mt-0.5">${totalUnits} ta (${state.products.length} tur)</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-100">
+              <p class="text-[11px] font-medium text-amber-700">Kam qolgan (≤15)</p>
+              <p class="text-sm font-extrabold text-amber-900 mt-0.5">${lowStockCount} xil</p>
+            </div>
+            ${state.currentRole === 'ADMIN' ? `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
+                <p class="text-[11px] font-medium text-slate-500">Tan narx qiymati</p>
+                <p class="text-xs font-extrabold text-slate-900 mt-0.5">${formatSom(totalCostValue)}</p>
+              </div>
+              <div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-100">
+                <p class="text-[11px] font-medium text-emerald-700">Sotuv qiymati</p>
+                <p class="text-xs font-extrabold text-emerald-900 mt-0.5">${formatSom(totalSellValue)}</p>
+              </div>
+            ` : ''}
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <input
+                type="text"
+                value="${escapeHtml(f.search)}"
+                oninput="updateSectionFilter('stock', 'search', this.value)"
+                placeholder="Mahsulot nomi bo'yicha qidirish..."
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium"
+              />
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Qoldiq holati</label>
+                  <select
+                    onchange="updateSectionFilter('stock', 'level', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barchasi</option>
+                    <option value="ok" ${f.level === 'ok' ? 'selected' : ''}>Yetarli (>15)</option>
+                    <option value="low" ${f.level === 'low' ? 'selected' : ''}>Kam qolgan (1-15)</option>
+                    <option value="out" ${f.level === 'out' ? 'selected' : ''}>Tugagan (0)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Harakat turi</label>
+                  <select
+                    onchange="updateSectionFilter('stock', 'logType', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Kirim va Chiqim</option>
+                    <option value="KIRIM" ${f.logType === 'KIRIM' ? 'selected' : ''}>Faqat KIRIM (+)</option>
+                    <option value="CHIQIM" ${f.logType === 'CHIQIM' ? 'selected' : ''}>Faqat CHIQIM (-)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('stock', { search: '', level: '', logType: '' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </section>
+
+        <section class="space-y-2">
+          ${filtered.map((p) => {
+            const isLow = p.stock <= 15;
+            const isOut = p.stock <= 0;
+            const badgeClass = isOut
+              ? 'bg-rose-100 text-rose-800 border-rose-200'
+              : isLow
+              ? 'bg-amber-100 text-amber-800 border-amber-200'
+              : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+
+            return `
+              <div class="material-card p-3.5 flex items-center justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <p class="text-xs font-bold text-slate-900">${escapeHtml(p.name)}</p>
+                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badgeClass}">
+                      ${p.stock} ta
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 mt-1">
+                    Sotuv: <strong class="text-slate-800">${formatSom(p.sellPrice)}</strong>
+                    ${state.currentRole === 'ADMIN' ? ` • Tan narx: ${formatSom(p.costPrice)}` : ''}
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onclick="openStockAdjustmentModal('${p.id}', 'KIRIM')"
+                    class="px-2.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm"
+                  >
+                    + Kirim
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openStockAdjustmentModal('${p.id}', 'CHIQIM')"
+                    class="px-2.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm"
+                  >
+                    - Chiqim
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </section>
+
+        <section class="material-card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">Ombor kirim-chiqim jurnali</h3>
+          <div class="space-y-1.5 max-h-64 overflow-y-auto">
+            ${filteredLogs.slice(0, 20).map((log) => {
+              const isIn = log.type === 'KIRIM';
+              return `
+                <div class="flex items-center justify-between gap-2 text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                  <div class="min-w-0">
+                    <p class="font-bold text-slate-800 truncate">${escapeHtml(log.productName)}</p>
+                    <p class="text-[11px] text-slate-500 truncate">${escapeHtml(log.note || '')} • ${escapeHtml(log.date)}</p>
+                  </div>
+                  <span class="font-extrabold text-xs px-2 py-1 rounded-lg shrink-0 ${
+                    isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                  }">
+                    ${isIn ? '+' : '-'}${log.qty}
+                  </span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function openStockAdjustmentModal(productId, type) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      const isIn = type === 'KIRIM';
+
+      openActionModal(
+        isIn ? `📥 Omborga Kirim (+)` : `📤 Ombordan Chiqim (-)`,
+        `
+          <form onsubmit="submitStockAdjustment(event, '${prod.id}', '${type}')" class="space-y-3">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <p class="text-xs font-bold text-slate-900">${escapeHtml(prod.name)}</p>
+              <p class="text-xs text-slate-500 mt-0.5">Joriy ombor qoldig'i: <strong>${prod.stock} ta</strong></p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Miqdori (${isIn ? 'qo\'shiladi' : 'ayiriladi'})</label>
+              <input id="stock-adj-qty" type="number" min="1" required placeholder="Masalan: 20" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Izoh</label>
+              <input id="stock-adj-note" type="text" required placeholder="${isIn ? 'Masalan: Yangi yuk keldi' : 'Masalan: Brak / qaytarildi'}" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl text-white font-bold text-sm shadow-sm ${isIn ? 'bg-emerald-600' : 'bg-rose-600'}">
+              ${isIn ? 'Kirimni tasdiqlash (+)' : 'Chiqimni tasdiqlash (-)'}
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitStockAdjustment(event, productId, type) {
+      event.preventDefault();
+      const qty = parseInt(document.getElementById('stock-adj-qty').value, 10);
+      const note = document.getElementById('stock-adj-note').value.trim();
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod || !qty || qty <= 0) return;
+
+      if (type === 'CHIQIM' && prod.stock < qty) {
+        showToast(`Omborda faqat ${prod.stock} ta ${prod.name} mavjud!`, 'error');
+        return;
+      }
+
+      prod.stock = type === 'KIRIM' ? prod.stock + qty : prod.stock - qty;
+      state.stockLogs.unshift({
+        id: `log_${Date.now()}`,
+        date: getNowTimeStr(),
+        type,
+        productName: prod.name,
+        qty,
+        note: `${note} (${getRoleLabel(state.currentRole)})`
+      });
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(`${prod.name} uchun ${type} (${qty} ta) bajarildi`);
+    }
+
+    // =========================================================================
+    // 6. SECTION 4: QARZLAR
+    // =========================================================================
+    function renderDebtsTab() {
+      const f = state.filters.debts;
+      const isAdmin = state.currentRole === 'ADMIN';
+      const activeFiltersCount = [f.date, f.shop, f.agent, f.status !== 'active' ? f.status : ''].filter(Boolean).length;
+
+      const allDebtOrders = state.orders.filter((o) => {
+        if (!isAdmin && o.role !== state.currentRole) return false;
+        const hadDebt = o.paymentType === 'Qarz' || (o.debtPayments && o.debtPayments.length > 0);
+        if (!hadDebt) return false;
+        if (f.date && o.date !== f.date) return false;
+        if (f.shop && o.shopName !== f.shop) return false;
+        if (f.agent && o.role !== f.agent) return false;
+        if (f.status === 'active' && o.debtRemaining <= 0) return false;
+        if (f.status === 'closed' && o.debtRemaining > 0) return false;
+        return true;
+      });
+
+      const totalRemainingDebt = state.orders
+        .filter((o) => isAdmin || o.role === state.currentRole)
+        .reduce((sum, o) => sum + (o.debtRemaining || 0), 0);
+
+      const totalRecoveredDebt = state.orders
+        .filter((o) => isAdmin || o.role === state.currentRole)
+        .reduce((sum, o) => sum + (o.debtPayments || []).reduce((a, p) => a + p.amount, 0), 0);
+
+      return `
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Qarzlar nazorati</h2>
+              <p class="text-[11px] text-slate-500">Qarzni qisman kamaytirish va yopish</p>
+            </div>
+            ${renderFilterToggleButton('debts', activeFiltersCount)}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80">
+              <p class="text-[11px] font-semibold text-amber-800">Jami qolgan qarz</p>
+              <p class="text-sm font-extrabold text-amber-950 mt-0.5">${formatSom(totalRemainingDebt)}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200/80">
+              <p class="text-[11px] font-semibold text-emerald-800">Qisman/To'liq undirilgan</p>
+              <p class="text-sm font-extrabold text-emerald-950 mt-0.5">${formatSom(totalRecoveredDebt)}</p>
+            </div>
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
+                  <input
+                    type="date"
+                    value="${escapeHtml(f.date)}"
+                    onchange="updateSectionFilter('debts', 'date', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Holati</label>
+                  <select
+                    onchange="updateSectionFilter('debts', 'status', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="active" ${f.status === 'active' ? 'selected' : ''}>Faol qarzlar</option>
+                    <option value="closed" ${f.status === 'closed' ? 'selected' : ''}>Yopilgan qarzlar</option>
+                    <option value="all" ${f.status === 'all' ? 'selected' : ''}>Barchasi</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon</label>
+                  <select
+                    onchange="updateSectionFilter('debts', 'shop', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barcha do'konlar</option>
+                    ${state.shops.map((s) => `
+                      <option value="${escapeHtml(s.name)}" ${f.shop === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>
+                    `).join('')}
+                  </select>
+                </div>
+                ${isAdmin ? `
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Agent</label>
+                    <select
+                      onchange="updateSectionFilter('debts', 'agent', this.value)"
+                      class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="">Barcha agentlar</option>
+                      <option value="AGENT_1" ${f.agent === 'AGENT_1' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_1)}</option>
+                      <option value="AGENT_2" ${f.agent === 'AGENT_2' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_2)}</option>
+                    </select>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('debts', { date: '', shop: '', agent: '', status: 'active' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </section>
+
+        <section class="space-y-2.5">
+          ${allDebtOrders.length === 0 ? `
+            <div class="material-card p-6 text-center">
+              <p class="text-xs text-slate-400">Tanlangan filtr bo'yicha qarzlar topilmadi.</p>
+            </div>
+          ` : allDebtOrders.map((ord) => {
+            const shopObj = state.shops.find((s) => s.name === ord.shopName);
+            const isClosed = ord.debtRemaining <= 0;
+
+            return `
+              <div class="material-card p-4 space-y-2.5 ${isClosed ? 'opacity-80' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.shopName)}</p>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        isClosed ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                      }">
+                        ${isClosed ? 'Yopilgan' : 'Qarzdor'}
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                      📅 ${escapeHtml(ord.date)} • ${escapeHtml(ord.agentName)}
+                      ${shopObj && shopObj.phone ? ` • 📞 ${escapeHtml(shopObj.phone)}` : ''}
+                    </p>
+                  </div>
+                  ${!isClosed ? `
+                    <button
+                      type="button"
+                      onclick="openPartialDebtModal('${ord.id}')"
+                      class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm shrink-0"
+                    >
+                      💵 Qarzni kamaytirish
+                    </button>
+                  ` : ''}
+                </div>
+
+                <div class="text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-100">
+                  ${ord.items.map((i) => `${escapeHtml(i.name)} × <strong>${i.qty}</strong>`).join(', ')}
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center bg-slate-50/70 p-2 rounded-xl border border-slate-100">
+                  <div>
+                    <p class="text-[10px] text-slate-500">Jami summa</p>
+                    <p class="text-xs font-bold text-slate-900">${formatSom(ord.totalAmount)}</p>
+                  </div>
+                  <div>
+                    <p class="text-[10px] text-emerald-700">To'langan</p>
+                    <p class="text-xs font-bold text-emerald-800">${formatSom(ord.paidAmount || 0)}</p>
+                  </div>
+                  <div>
+                    <p class="text-[10px] text-rose-700">Qolgan qarz</p>
+                    <p class="text-xs font-extrabold text-rose-700">${formatSom(ord.debtRemaining || 0)}</p>
+                  </div>
+                </div>
+
+                ${(ord.debtPayments && ord.debtPayments.length > 0) ? `
+                  <div class="pt-1 border-t border-slate-100 space-y-1">
+                    <p class="text-[10px] font-bold text-slate-500">Qisman to'lovlar tarixi:</p>
+                    ${ord.debtPayments.map((dp) => `
+                      <div class="flex items-center justify-between text-[11px] text-slate-600">
+                        <span>• ${escapeHtml(dp.date)} (${escapeHtml(dp.method)})${dp.note ? ` — ${escapeHtml(dp.note)}` : ''}</span>
+                        <span class="font-bold text-emerald-700">+${formatSom(dp.amount)}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </section>
+      `;
+    }
+
+    function openPartialDebtModal(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      openActionModal(
+        `💵 Qarzni qisman kamaytirish`,
+        `
+          <form onsubmit="submitPartialDebtPayment(event, '${ord.id}')" class="space-y-3">
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
+              <p class="text-xs font-extrabold text-slate-900">${escapeHtml(ord.shopName)}</p>
+              <p class="text-xs text-slate-600">Jami buyurtma: <strong>${formatSom(ord.totalAmount)}</strong></p>
+              <p class="text-xs text-rose-700 font-bold">Qolgan qarz: ${formatSom(ord.debtRemaining)}</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">To'lanayotgan summa (so'm)</label>
+              <input
+                id="partial-debt-amount"
+                type="number"
+                min="1"
+                max="${ord.debtRemaining}"
+                required
+                value="${ord.debtRemaining}"
+                class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-extrabold text-emerald-800"
+              />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">To'lov turi</label>
+                <select id="partial-debt-method" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold">
+                  <option value="Naqd">💵 Naqd</option>
+                  <option value="Click">💳 Click</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sana</label>
+                <input id="partial-debt-date" type="date" value="${getTodayStr()}" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Izoh (ixtiyoriy)</label>
+              <input id="partial-debt-note" type="text" placeholder="Masalan: Qisman to'lov olindi" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" />
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">
+              ✅ To'lovni qayd etish
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitPartialDebtPayment(event, orderId) {
+      event.preventDefault();
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+
+      const amount = parseFloat(document.getElementById('partial-debt-amount').value);
+      const method = document.getElementById('partial-debt-method').value;
+      const date = document.getElementById('partial-debt-date').value || getTodayStr();
+      const note = document.getElementById('partial-debt-note').value.trim();
+
+      if (!amount || amount <= 0 || amount > ord.debtRemaining) {
+        showToast(`Summa 1 dan ${formatSom(ord.debtRemaining)} gacha bo'lishi kerak!`, 'error');
+        return;
+      }
+
+      ord.paidAmount = (ord.paidAmount || 0) + amount;
+      ord.debtRemaining = Math.max(0, ord.debtRemaining - amount);
+      ord.debtPayments = ord.debtPayments || [];
+      ord.debtPayments.push({ date, amount, method, note });
+
+      if (ord.debtRemaining === 0) {
+        ord.paymentType = method;
+      }
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(
+        ord.debtRemaining === 0
+          ? `${ord.shopName} qarzi to'liq yopildi!`
+          : `Qarz ${formatSom(amount)} ga kamaytirildi. Qoldiq: ${formatSom(ord.debtRemaining)}`
+      );
+    }
+
+    // =========================================================================
+    // 7. SECTION 5: HARAJATLAR
+    // =========================================================================
+    function renderExpenseTab() {
+      const today = getTodayStr();
+      const f = state.filters.expense;
+      const isAdmin = state.currentRole === 'ADMIN';
+      const activeFiltersCount = [f.date, f.category, f.agent].filter(Boolean).length;
+
+      const visibleExpenses = state.expenses.filter((exp) => {
+        if (!isAdmin && exp.role !== state.currentRole) return false;
+        if (f.date && exp.date !== f.date) return false;
+        if (f.category && exp.category !== f.category) return false;
+        if (f.agent && exp.role !== f.agent) return false;
+        return true;
+      });
+
+      const filteredSum = visibleExpenses.reduce((sum, e) => sum + e.amount, 0);
+
+      return `
+        <section class="material-card p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-900">Kunlik xarajat kiritish</h2>
+            <span class="text-xs font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full">
+              Jami: ${formatSom(filteredSum)}
+            </span>
+          </div>
+
+          <form onsubmit="submitExpense(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Xarajat turi</label>
+                <select
+                  id="expense-category"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900"
+                >
+                  <option value="Yoqilg'i">⛽ Yoqilg'i</option>
+                  <option value="Tushlik">🍽 Tushlik</option>
+                  <option value="Boshqa">📦 Boshqa</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Sana</label>
+                <input
+                  id="expense-date"
+                  type="date"
+                  value="${today}"
+                  required
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Summa (so'm)</label>
+                <input
+                  id="expense-amount"
+                  type="number"
+                  min="100"
+                  step="100"
+                  required
+                  placeholder="50000"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-900"
+                />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Izoh</label>
+                <input
+                  id="expense-note"
+                  type="text"
+                  placeholder="Metan, Tushlik..."
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-900"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-bold text-xs shadow-sm transition"
+            >
+              💸 Xarajatni saqlash
+            </button>
+          </form>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Xarajatlar ro'yxati</h3>
+            ${renderFilterToggleButton('expense', activeFiltersCount)}
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
+                  <input
+                    type="date"
+                    value="${escapeHtml(f.date)}"
+                    onchange="updateSectionFilter('expense', 'date', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kategoriya</label>
+                  <select
+                    onchange="updateSectionFilter('expense', 'category', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barchasi</option>
+                    <option value="Yoqilg'i" ${f.category === 'Yoqilg\'i' ? 'selected' : ''}>Yoqilg'i</option>
+                    <option value="Tushlik" ${f.category === 'Tushlik' ? 'selected' : ''}>Tushlik</option>
+                    <option value="Boshqa" ${f.category === 'Boshqa' ? 'selected' : ''}>Boshqa</option>
+                  </select>
+                </div>
+                ${isAdmin ? `
+                  <div class="col-span-2">
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">Xodim</label>
+                    <select
+                      onchange="updateSectionFilter('expense', 'agent', this.value)"
+                      class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="">Barchasi</option>
+                      <option value="ADMIN" ${f.agent === 'ADMIN' ? 'selected' : ''}>ADMIN (Supervayzer)</option>
+                      <option value="AGENT_1" ${f.agent === 'AGENT_1' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_1)}</option>
+                      <option value="AGENT_2" ${f.agent === 'AGENT_2' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_2)}</option>
+                    </select>
+                  </div>
+                ` : ''}
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('expense', { date: '', category: '', agent: '' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${visibleExpenses.length === 0 ? `
+            <p class="text-xs text-slate-400 text-center py-4">Xarajatlar topilmadi.</p>
+          ` : `
+            <div class="space-y-2">
+              ${visibleExpenses.map((exp) => {
+                const catBadge =
+                  exp.category === 'Yoqilg\'i'
+                    ? 'bg-amber-100 text-amber-800'
+                    : exp.category === 'Tushlik'
+                    ? 'bg-orange-100 text-orange-800'
+                    : 'bg-slate-200 text-slate-800';
+
+                return `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${catBadge}">
+                          ${escapeHtml(exp.category)}
+                        </span>
+                        <span class="text-[11px] text-slate-500">${escapeHtml(exp.date)} • ${escapeHtml(exp.userName)}</span>
+                      </div>
+                      <p class="text-xs text-slate-700 mt-1 truncate">${escapeHtml(exp.note || 'Izohsiz')}</p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="text-xs font-extrabold text-rose-700">-${formatSom(exp.amount)}</span>
+                      <button
+                        type="button"
+                        onclick="deleteExpense('${exp.id}')"
+                        class="text-xs text-slate-400 hover:text-rose-600 px-1.5 py-1"
+                        title="O'chirish"
+                      >🗑</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
+    function submitExpense(event) {
+      event.preventDefault();
+      const category = document.getElementById('expense-category').value;
+      const date = document.getElementById('expense-date').value || getTodayStr();
+      const amount = parseFloat(document.getElementById('expense-amount').value);
+      const note = document.getElementById('expense-note').value.trim();
+
+      if (!amount || amount <= 0) {
+        showToast('Xarajat summasini to\'g\'ri kiriting!', 'error');
+        return;
+      }
+
+      state.expenses.unshift({
+        id: `exp_${Date.now()}`,
+        date,
+        createdAt: getNowTimeStr(),
+        role: state.currentRole,
+        userName: getRoleLabel(state.currentRole),
+        category,
+        amount,
+        note
+      });
+
+      saveState(state);
+      renderContent();
+      showToast(`${category} xarajati (${formatSom(amount)}) saqlandi`);
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter((e) => e.id !== id);
+      saveState(state);
+      renderContent();
+      showToast('Xarajat o\'chirildi', 'info');
+    }
+
+    // =========================================================================
+    // 8. SECTION 6: SOZLAMALAR
+    // =========================================================================
+    function renderSettingsTab() {
+      const f = state.filters.settings;
+      const isAdmin = state.currentRole === 'ADMIN';
+      const activeFiltersCount = [f.shopSearch, f.prodSearch, f.prodStockFilter].filter(Boolean).length;
+
+      const filteredShops = state.shops.filter((s) => {
+        if (!f.shopSearch) return true;
+        const q = f.shopSearch.toLowerCase().trim();
+        return (
+          s.name.toLowerCase().includes(q) ||
+          (s.address || '').toLowerCase().includes(q) ||
+          (s.phone || '').toLowerCase().includes(q)
+        );
+      });
+
+      const filteredProducts = state.products.filter((p) => {
+        if (f.prodSearch && !p.name.toLowerCase().includes(f.prodSearch.toLowerCase().trim())) return false;
+        if (f.prodStockFilter === 'low' && p.stock > 15) return false;
+        return true;
+      });
+
+      return `
+        <section class="material-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Sozlamalar va Ma'lumotlar</h2>
+              <p class="text-[11px] text-slate-500">Agentlar, do'konlar (manzil/tel) va mahsulotlar</p>
+            </div>
+            ${renderFilterToggleButton('settings', activeFiltersCount)}
+          </div>
+
+          ${f.open ? `
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Do'kon qidirish (nomi, manzil, tel)</label>
+                  <input
+                    type="text"
+                    value="${escapeHtml(f.shopSearch)}"
+                    oninput="updateSectionFilter('settings', 'shopSearch', this.value)"
+                    placeholder="Do'kon yoki tel raqam..."
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Mahsulot qidirish</label>
+                  <input
+                    type="text"
+                    value="${escapeHtml(f.prodSearch)}"
+                    oninput="updateSectionFilter('settings', 'prodSearch', this.value)"
+                    placeholder="Mahsulot nomi..."
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  onclick="resetSectionFilter('settings', { shopSearch: '', prodSearch: '', prodStockFilter: '' })"
+                  class="text-xs font-bold text-rose-600 hover:underline"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          ` : ''}
+        </section>
+
+        ${isAdmin ? `
+          <section class="material-card p-4 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900">👤 Agentlar nomini o'zgartirish</h3>
+            <form onsubmit="saveAgentNames(event)" class="space-y-2.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">1-Agent nomi</label>
+                  <input
+                    id="agent-1-input"
+                    type="text"
+                    required
+                    value="${escapeHtml(state.agents.AGENT_1)}"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">2-Agent nomi</label>
+                  <input
+                    id="agent-2-input"
+                    type="text"
+                    required
+                    value="${escapeHtml(state.agents.AGENT_2)}"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
+              >
+                Agent nomlarini saqlash
+              </button>
+            </form>
+          </section>
+        ` : ''}
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">🏪 Do'konlar (${filteredShops.length} ta)</h3>
+            <button
+              type="button"
+              onclick="openAddShopModal()"
+              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+            >
+              + Yangi do'kon
+            </button>
+          </div>
+
+          <div class="space-y-2 max-h-64 overflow-y-auto">
+            ${filteredShops.map((shop) => `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(shop.name)}</p>
+                  <p class="text-[11px] text-slate-500 mt-0.5">
+                    📍 ${escapeHtml(shop.address || 'Manzil kiritilmagan')}
+                  </p>
+                  <p class="text-[11px] text-teal-800 font-semibold mt-0.5">
+                    📞 ${escapeHtml(shop.phone || 'Tel raqam kiritilmagan')}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onclick="openEditShopModal('${shop.id}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-teal-700 hover:bg-teal-50 shrink-0"
+                >
+                  ✏️ Tahrir
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">📦 Mahsulotlar (${filteredProducts.length} ta)</h3>
+            ${isAdmin ? `
+              <button
+                type="button"
+                onclick="openAddProductModal()"
+                class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                + Yangi mahsulot
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="space-y-2 max-h-72 overflow-y-auto">
+            ${filteredProducts.map((p) => `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                  <p class="text-[11px] text-slate-500">
+                    ${isAdmin ? `Tan: ${formatSom(p.costPrice)} • ` : ''}Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
+                  </p>
+                </div>
+                ${isAdmin ? `
+                  <button
+                    type="button"
+                    onclick="openEditProductModal('${p.id}')"
+                    class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
+                  >
+                    ✏️ Tahrir
+                  </button>
+                ` : ''}
+              </div>
+            `).join('')}
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">📱 Telefonga ilova (PWA) shaklida o'rnatish</h3>
+              <p class="text-[11px] text-slate-500">Bosh ekranga alohida ilova ikonkasi va to'liq ekran rejimida o'rnatish</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+              PWA Ready
+            </span>
+          </div>
+          <button
+            type="button"
+            onclick="triggerPwaInstall()"
+            class="w-full py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition"
+          >
+            📲 Ilovani telefonga o'rnatish
+          </button>
+          <p class="text-[10px] text-slate-500 leading-relaxed">
+            Eslatma: Avtomatik o'rnatish va Service Worker faqat <strong>HTTPS</strong> manzilda (GitHub Pages, Vercel, Netlify yoki web-server) ochilganda ishlaydi. Fayl to'g'ridan-to'g'ri xotiradan (<code>file://</code>) ochilsa, brauzer menyusidan <em>Add to Home screen</em> qiling.
+          </p>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">☁️ Umumiy baza (Supabase Live Sync)</h3>
+              <p class="text-[11px] text-slate-500">2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              hasCloudConfig() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+            }">
+              ${hasCloudConfig() ? 'Ulangan' : 'Ulanmagan'}
+            </span>
+          </div>
+
+          <form onsubmit="saveCloudConfig(event)" class="space-y-2.5">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input
+                id="cloud-enabled-input"
+                type="checkbox"
+                ${state.cloud && state.cloud.enabled ? 'checked' : ''}
+                class="w-4 h-4 rounded accent-teal-700"
+              />
+              <span>Umumiy bulutli bazani faollashtirish</span>
+            </label>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+              <input
+                id="cloud-url-input"
+                type="url"
+                value="${escapeHtml((state.cloud && state.cloud.url) || '')}"
+                placeholder="https://xxxx.supabase.co"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+              />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Anon Key (Publishable)</label>
+              <input
+                id="cloud-key-input"
+                type="text"
+                value="${escapeHtml((state.cloud && state.cloud.anonKey) || '')}"
+                placeholder="eyJhbGciOi..."
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Umumiy ish maydoni kodi (Workspace ID)</label>
+              <input
+                id="cloud-ws-input"
+                type="text"
+                value="${escapeHtml((state.cloud && state.cloud.workspaceId) || 'savdo_ombor_main')}"
+                placeholder="savdo_ombor_main"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+              />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="submit"
+                class="py-2.5 px-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
+              >
+                💾 Saqlash
+              </button>
+              <button
+                type="button"
+                onclick="pushStateToCloud(true)"
+                class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+              >
+                ⬆️ Yuborish
+              </button>
+              <button
+                type="button"
+                onclick="pullStateFromCloud(true)"
+                class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
+              >
+                ⬇️ Tortish
+              </button>
+            </div>
+          </form>
+
+          ${state.cloud && state.cloud.lastSyncAt ? `
+            <p class="text-[10px] text-slate-500">Oxirgi sinxronlash: <strong>${escapeHtml(state.cloud.lastSyncAt)}</strong></p>
+          ` : ''}
+
+          <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+            <summary class="font-bold text-slate-800 cursor-pointer">SQL jadval yaratish kodi (Supabase SQL Editor)</summary>
+            <pre class="mt-2 p-2 rounded-lg bg-slate-900 text-emerald-200 overflow-x-auto text-[10px] leading-relaxed">create table if not exists public.workspace_state (
+  workspace_id text primary key,
+  state_data jsonb not null,
+  updated_at timestamptz default now()
+);
+alter table public.workspace_state enable row level security;
+create policy "allow_all_workspace" on public.workspace_state
+  for all using (true) with check (true);
+alter publication supabase_realtime add table public.workspace_state;</pre>
+          </details>
+        </section>
+
+        <section class="material-card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">💾 Zaxira nusxa (Offline localStorage)</h3>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="exportBackupJson()"
+              class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+            >
+              ⬇️ JSON zaxira
+            </button>
+            <button
+              type="button"
+              onclick="exportSalesCsv()"
+              class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
+            >
+              📄 CSV hisobot
+            </button>
+          </div>
+          <label class="block w-full text-center py-2.5 px-3 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            ⬆️ JSON fayldan tiklash
+            <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+          </label>
+        </section>
+      `;
+    }
+
+    function saveAgentNames(event) {
+      event.preventDefault();
+      const a1 = document.getElementById('agent-1-input').value.trim();
+      const a2 = document.getElementById('agent-2-input').value.trim();
+      if (!a1 || !a2) return;
+
+      const oldA1 = state.agents.AGENT_1;
+      const oldA2 = state.agents.AGENT_2;
+
+      state.agents.AGENT_1 = a1;
+      state.agents.AGENT_2 = a2;
+
+      state.orders.forEach((o) => {
+        if (o.role === 'AGENT_1' || o.agentName === oldA1) o.agentName = a1;
+        if (o.role === 'AGENT_2' || o.agentName === oldA2) o.agentName = a2;
+      });
+      state.expenses.forEach((e) => {
+        if (e.role === 'AGENT_1' || e.userName === oldA1) e.userName = a1;
+        if (e.role === 'AGENT_2' || e.userName === oldA2) e.userName = a2;
+      });
+
+      saveState(state);
+      renderAll();
+      showToast('Agent nomlari yangilandi!');
+    }
+
+    function openAddShopModal() {
+      openActionModal(
+        '🏪 Yangi do\'kon qo\'shish',
+        `
+          <form onsubmit="submitAddShop(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon nomi</label>
+              <input id="add-shop-name" type="text" required placeholder="Masalan: Anor Market" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon manzili</label>
+              <input id="add-shop-address" type="text" placeholder="Ko'cha, mo'ljal..." class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
+              <input id="add-shop-phone" type="tel" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
+              Saqlash
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitAddShop(event) {
+      event.preventDefault();
+      const name = document.getElementById('add-shop-name').value.trim();
+      const address = document.getElementById('add-shop-address').value.trim();
+      const phone = document.getElementById('add-shop-phone').value.trim();
+      if (!name) return;
+
+      if (state.shops.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
+        showToast('Bunday nomdagi do\'kon mavjud!', 'error');
+        return;
+      }
+
+      state.shops.push({ id: `shop_${Date.now()}`, name, address, phone });
+      state.draftOrder.shopName = name;
+      shopDropdownOpen = false;
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(`"${name}" do'koni qo'shildi`);
+    }
+
+    function openEditShopModal(shopId) {
+      const shop = state.shops.find((s) => s.id === shopId);
+      if (!shop) return;
+
+      openActionModal(
+        '✏️ Do\'kon ma\'lumotlarini tahrirlash',
+        `
+          <form onsubmit="submitEditShop(event, '${shop.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon nomi</label>
+              <input id="edit-shop-name" type="text" required value="${escapeHtml(shop.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon manzili</label>
+              <input id="edit-shop-address" type="text" value="${escapeHtml(shop.address || '')}" placeholder="Ko'cha, mo'ljal..." class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
+              <input id="edit-shop-phone" type="tel" value="${escapeHtml(shop.phone || '')}" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold">
+              Saqlash
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitEditShop(event, shopId) {
+      event.preventDefault();
+      const shop = state.shops.find((s) => s.id === shopId);
+      if (!shop) return;
+
+      const newName = document.getElementById('edit-shop-name').value.trim();
+      const newAddress = document.getElementById('edit-shop-address').value.trim();
+      const newPhone = document.getElementById('edit-shop-phone').value.trim();
+      if (!newName) return;
+
+      const oldName = shop.name;
+      shop.name = newName;
+      shop.address = newAddress;
+      shop.phone = newPhone;
+
+      state.orders.forEach((o) => {
+        if (o.shopName === oldName) o.shopName = newName;
+      });
+      if (state.draftOrder.shopName === oldName) {
+        state.draftOrder.shopName = newName;
+      }
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(`Do'kon ma'lumotlari yangilandi`);
+    }
+
+    function openAddProductModal() {
+      openActionModal(
+        '🆕 Yangi mahsulot qo\'shish',
+        `
+          <form onsubmit="submitAddProduct(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mahsulot nomi</label>
+              <input id="new-prod-name" type="text" required placeholder="Masalan: Lavash chipsi (karobka)" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tan narxi (so'm)</label>
+                <input id="new-prod-cost" type="number" min="0" required placeholder="80000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sotuv narxi (so'm)</label>
+                <input id="new-prod-sell" type="number" min="0" required placeholder="100000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Boshlang'ich ombor qoldig'i</label>
+              <input id="new-prod-stock" type="number" min="0" required value="50" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
+              Mahsulotni qo'shish
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitAddProduct(event) {
+      event.preventDefault();
+      const name = document.getElementById('new-prod-name').value.trim();
+      const costPrice = parseFloat(document.getElementById('new-prod-cost').value) || 0;
+      const sellPrice = parseFloat(document.getElementById('new-prod-sell').value) || 0;
+      const stock = Math.max(0, parseInt(document.getElementById('new-prod-stock').value, 10) || 0);
+      if (!name) return;
+
+      const newId = `p_${Date.now()}`;
+      state.products.push({ id: newId, name, costPrice, sellPrice, stock });
+      if (stock > 0) {
+        state.stockLogs.unshift({
+          id: `log_${Date.now()}`,
+          date: getNowTimeStr(),
+          type: 'KIRIM',
+          productName: name,
+          qty: stock,
+          note: 'Yangi mahsulot boshlang\'ich qoldig\'i'
+        });
+      }
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(`"${name}" mahsuloti qo'shildi`);
+    }
+
+    function openEditProductModal(productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+
+      openActionModal(
+        '✏️ Mahsulotni tahrirlash',
+        `
+          <form onsubmit="submitEditProduct(event, '${prod.id}')" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mahsulot nomi</label>
+              <input id="edit-prod-name" type="text" required value="${escapeHtml(prod.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tan narxi (so'm)</label>
+                <input id="edit-prod-cost" type="number" min="0" required value="${prod.costPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sotuv narxi (so'm)</label>
+                <input id="edit-prod-sell" type="number" min="0" required value="${prod.sellPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ombor qoldig'i</label>
+              <input id="edit-prod-stock" type="number" min="0" required value="${prod.stock}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold">
+              O'zgarishlarni saqlash
+            </button>
+          </form>
+        `
+      );
+    }
+
+    function submitEditProduct(event, productId) {
+      event.preventDefault();
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+
+      const newName = document.getElementById('edit-prod-name').value.trim();
+      const newCost = parseFloat(document.getElementById('edit-prod-cost').value) || 0;
+      const newSell = parseFloat(document.getElementById('edit-prod-sell').value) || 0;
+      const newStock = Math.max(0, parseInt(document.getElementById('edit-prod-stock').value, 10) || 0);
+      if (!newName) return;
+
+      prod.name = newName;
+      prod.costPrice = newCost;
+      prod.sellPrice = newSell;
+      prod.stock = newStock;
+
+      state.draftOrder.cart.forEach((c) => {
+        if (c.productId === productId) {
+          c.name = newName;
+          c.costPrice = newCost;
+          c.sellPrice = newSell;
+        }
+      });
+
+      saveState(state);
+      closeActionModal();
+      renderContent();
+      showToast(`"${newName}" yangilandi`);
+    }
+
+
+    function saveCloudConfig(event) {
+      event.preventDefault();
+      const enabled = document.getElementById('cloud-enabled-input').checked;
+      const url = document.getElementById('cloud-url-input').value.trim();
+      const anonKey = document.getElementById('cloud-key-input').value.trim();
+      const workspaceId = (document.getElementById('cloud-ws-input').value || 'savdo_ombor_main').trim();
+
+      state.cloud = {
+        enabled,
+        url,
+        anonKey,
+        workspaceId,
+        lastSyncAt: state.cloud ? state.cloud.lastSyncAt : ''
+      };
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+
+      if (enabled && url && anonKey) {
+        connectCloudRealtime();
+        pullStateFromCloud(false).then(() => {
+          pushStateToCloud(true);
+        });
+      } else {
+        connectCloudRealtime();
+        showToast('Bulutli sinxronlash sozlamalari saqlandi', 'info');
+      }
+      renderContent();
+    }
+
+    function exportBackupJson() {
+      const dataStr = JSON.stringify(state, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `savdo_ombor_backup_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON zaxira fayl yuklandi');
+    }
+
+    function exportSalesCsv() {
+      const rows = [['Sana', 'Agent', 'Do\'kon', 'To\'lov usuli', 'Mahsulotlar', 'Jami summa', 'To\'langan', 'Qolgan qarz', 'Foyda']];
+      state.orders.forEach((o) => {
+        const itemsText = o.items.map((i) => `${i.name} x${i.qty}`).join('; ');
+        rows.push([
+          o.date,
+          o.agentName,
+          o.shopName,
+          o.paymentType,
+          itemsText,
+          o.totalAmount,
+          o.paidAmount || 0,
+          o.debtRemaining || 0,
+          o.profit
+        ]);
+      });
+      const csv = rows.map((r) => r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `savdo_hisobot_${getTodayStr()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV hisobot yuklandi');
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
+            showToast('Noto\'g\'ri zaxira fayl formati!', 'error');
+            return;
+          }
+          state = { ...createInitialState(), ...parsed };
+          saveState(state);
+          renderAll();
+          showToast('Ma\'lumotlar muvaffaqiyatli tiklandi!');
+        } catch (err) {
+          showToast('JSON faylni o\'qishda xatolik!', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 9. BOTTOM NAVIGATION & ROOT RENDERING
+    // =========================================================================
+    function getVisibleTabsForRole(role) {
+      const allTabs = [
+        { id: 'sales', label: 'Sotuv', icon: '📊' },
+        { id: 'order', label: 'Buyurtma', icon: '🛒' },
+        { id: 'stock', label: 'Ombor', icon: '📦' },
+        { id: 'debts', label: 'Qarzlar', icon: '💳' },
+        { id: 'expense', label: 'Harajatlar', icon: '💸' },
+        { id: 'settings', label: 'Sozlamalar', icon: '⚙️' }
+      ];
+      if (role === 'ADMIN') return allTabs;
+      return allTabs.filter((t) => t.id !== 'stock' && t.id !== 'settings');
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById('bottom-nav');
+      const tabs = getVisibleTabsForRole(state.currentRole);
+      nav.style.gridTemplateColumns = `repeat(${tabs.length}, minmax(0, 1fr))`;
+
+      nav.innerHTML = tabs.map((t) => {
+        const active = state.activeTab === t.id;
+        return `
+          <button
+            type="button"
+            onclick="switchTab('${t.id}')"
+            class="flex flex-col items-center justify-center py-1.5 px-0.5 rounded-2xl transition ${
+              active
+                ? 'bg-teal-50 text-teal-800 font-extrabold'
+                : 'text-slate-500 hover:bg-slate-50 font-semibold'
+            }"
+          >
+            <span class="text-sm leading-none">${t.icon}</span>
+            <span class="text-[9.5px] mt-1 tracking-tight truncate max-w-full">${t.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function switchTab(tabId) {
+      state.activeTab = tabId;
+      shopDropdownOpen = false;
+      saveState(state);
+      renderContent();
+      renderBottomNav();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function renderHeader() {
+      const role = state.currentRole;
+      const subtitle = document.getElementById('active-user-subtitle');
+      const badgeText = document.getElementById('role-badge-text');
+      const badgeDot = document.getElementById('role-badge-dot');
+      const switchBtn = document.getElementById('role-switcher-btn');
+
+      if (role === 'ADMIN') {
+        subtitle.textContent = 'ADMIN (Supervayzer) • Barcha hisobot va boshqaruv';
+        badgeText.textContent = 'ADMIN';
+        badgeDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+      } else {
+        const label = getRoleLabel(role);
+        subtitle.textContent = `${label} • Chakana savdo va ombor`;
+        badgeText.textContent = role === 'AGENT_1' ? '1-Agent' : '2-Agent';
+        badgeDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      }
+
+      switchBtn.onclick = openRoleModal;
+      updateCloudBadge(hasCloudConfig() ? 'live' : 'offline');
+    }
+
+    function renderContent() {
+      const container = document.getElementById('main-content');
+      if (!container) return;
+
+      switch (state.activeTab) {
+        case 'sales':
+          container.innerHTML = renderSalesTab();
+          break;
+        case 'order':
+          container.innerHTML = renderOrderTab();
+          break;
+        case 'stock':
+          container.innerHTML = renderStockTab();
+          break;
+        case 'debts':
+          container.innerHTML = renderDebtsTab();
+          break;
+        case 'expense':
+          container.innerHTML = renderExpenseTab();
+          break;
+        case 'settings':
+          container.innerHTML = renderSettingsTab();
+          break;
+        default:
+          container.innerHTML = renderSalesTab();
+      }
+    }
+
+    function renderAll() {
+      normalizeTabForRole();
+      renderHeader();
+      renderContent();
+      renderBottomNav();
+    }
+
+    document.addEventListener('click', (event) => {
+      if (shopDropdownOpen) {
+        const box = document.getElementById('shop-combobox-container');
+        if (box && !box.contains(event.target)) {
+          shopDropdownOpen = false;
+          renderContent();
+        }
+      }
+    });
+
+
+    // =========================================================================
+    // 1C. PWA MANIFEST, APP ICON & SERVICE WORKER (INSTALLABLE ON MOBILE)
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function createAppIconDataUrl() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#0f766e"/>
+            <stop offset="100%" stop-color="#047857"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+        <path fill="#ffffff" d="M256 116l136 72v136l-136 72-136-72V188l136-72zm0 32l-96 51 96 51 96-51-96-51zm-104 79v88l92 49v-88l-92-49zm208 0l-92 49v88l92-49v-88z"/>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function setupPwaRuntime() {
+      const iconUrl = createAppIconDataUrl();
+      const appleIconEl = document.getElementById('apple-touch-icon-link');
+      if (appleIconEl) appleIconEl.href = iconUrl;
+
+      const manifestObj = {
+        name: 'Savdo & Ombor — Mobil Savdo va Ombor Boshqaruvi',
+        short_name: 'Savdo & Ombor',
+        description: 'Agentlar, supervayzer va umumiy ombor uchun real vaqtda mobil ilova',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#f8fafc',
+        theme_color: '#0f766e',
+        icons: [
+          {
+            src: iconUrl,
+            sizes: '192x192 512x512',
+            type: 'image/svg+xml',
+            purpose: 'any maskable'
+          }
+        ]
+      };
+
+      const manifestLink = document.getElementById('pwa-manifest-link');
+      if (manifestLink && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        manifestLink.href = URL.createObjectURL(manifestBlob);
+      }
+
+      if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
+        const swCode = `
+          const CACHE_NAME = 'savdo-ombor-pwa-v4_1';
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+            );
+          });
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) => Promise.all(
+                keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+              )).then(() => self.clients.claim())
+            );
+          });
+          self.addEventListener('fetch', (event) => {
+            if (event.request.method !== 'GET') return;
+            const url = new URL(event.request.url);
+            if (url.origin !== self.location.origin) return;
+            event.respondWith(
+              fetch(event.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(event.request))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (state.activeTab === 'settings') {
+        renderContent();
+      }
+    });
+
+    async function triggerPwaInstall() {
+      const isHttps = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
+      if (!isHttps) {
+        showToast('Ilova sifatida o\'rnatish uchun faylni HTTPS manzilga (masalan, GitHub Pages / Netlify) joylashtiring', 'info');
+        return;
+      }
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          showToast('Ilova telefonga o\'rnatildi!');
+        }
+        renderContent();
+        return;
+      }
+      showToast('Brauzer menyusidan "Bosh ekranga qo\'shish" (Add to Home screen) ni tanlang', 'info');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      setupPwaRuntime();
+      renderAll();
+      if (hasCloudConfig()) {
+        connectCloudRealtime();
+        pullStateFromCloud(false);
+      }
+    });
+  </script>
+</body>
+</html>

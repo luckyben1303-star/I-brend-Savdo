@@ -579,7 +579,7 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
         updateCloudBadge('live');
         if (showFeedback) {
-          showToast('Ma'lumotlar umumiy bazaga yuborildi (Live Cloud)');
+          showToast('Ma\'lumotlar umumiy bazaga yuborildi (Live Cloud)');
         }
       } catch (err) {
         updateCloudBadge('offline');
@@ -610,9 +610,9 @@
           updateCloudBadge('live');
           if (changed) {
             renderAll();
-            showToast('Yangi ma'lumotlar bazadan yangilandi', 'info');
+            showToast('Yangi ma\'lumotlar bazadan yangilandi', 'info');
           } else if (showFeedback) {
-            showToast('Baza bilan sinxronlandi (eng so'nggi holat)');
+            showToast('Baza bilan sinxronlandi (eng so\'nggi holat)');
           }
         } else if (showFeedback) {
           await pushStateToCloud(true);
@@ -620,7 +620,7 @@
       } catch (err) {
         updateCloudBadge('offline');
         if (showFeedback) {
-          showToast('Bazadan o'qishda xatolik yuz berdi', 'error');
+          showToast('Bazadan o\'qishda xatolik yuz berdi', 'error');
         }
       }
     }
@@ -677,7 +677,7 @@
               const changed = mergeRemoteSharedData(record.state_data);
               if (changed) {
                 renderAll();
-                showToast('Agentdan yangi buyurtma / ombor o'zgarishi keldi!', 'info');
+                showToast('Agentdan yangi buyurtma / ombor o\'zgarishi keldi!', 'info');
               }
             }
           } catch (e) {}

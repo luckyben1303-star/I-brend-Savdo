@@ -860,11 +860,10 @@
     // =========================================================================
     function renderSalesTab() {
       const f = state.filters.sales;
-      const isAdmin = state.currentRole === 'ADMIN';
+      const isAdmin = true;
       const activeFiltersCount = [f.date, f.payment, f.agent, f.shop].filter(Boolean).length;
 
       const filteredOrders = state.orders.filter((o) => {
-        if (!isAdmin && o.role !== state.currentRole) return false;
         if (f.date && o.date !== f.date) return false;
         if (f.payment && o.paymentType !== f.payment) return false;
         if (f.agent && o.role !== f.agent) return false;
@@ -873,7 +872,6 @@
       });
 
       const filteredExpenses = state.expenses.filter((e) => {
-        if (!isAdmin && e.role !== state.currentRole) return false;
         if (f.date && e.date !== f.date) return false;
         if (f.agent && e.role !== f.agent) return false;
         return true;
@@ -1428,40 +1426,112 @@
             <span class="text-xs text-slate-500">${availableProducts.length} xil mahsulot</span>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Mahsulotni tanlang</label>
-            <select
-              onchange="onSelectOrderProduct(this.value)"
-              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-            >
-              ${availableProducts.map((p) => {
-                const reservedInCart = getCartQtyForProduct(p.id);
-                const remaining = Math.max(0, p.stock - reservedInCart);
-                return `
-                  <option value="${p.id}" ${selectedProd && selectedProd.id === p.id ? 'selected' : ''}>
-                    ${escapeHtml(p.name)} — Qoldiq: ${remaining} | ${formatSom(p.sellPrice)}
-                  </option>
-                `;
-              }).join('')}
-            </select>
-          </div>
+          ${state.currentRole !== 'ADMIN' ? (() => {
+            const qNorm = normalizeUzText(draft.productSearch || '');
+            const filteredGridProds = availableProducts.filter((p) => {
+              if (!qNorm) return true;
+              return normalizeUzText(p.name).includes(qNorm);
+            });
+            return `
+              <div class="space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="block text-xs font-semibold text-slate-600">Mahsulotni kartochkalardan tanlang</label>
+                  ${draft.productSearch ? `
+                    <button
+                      type="button"
+                      onclick="clearProductSearchFilter()"
+                      class="text-[11px] font-bold text-rose-600 hover:underline"
+                    >Tozalash</button>
+                  ` : ''}
+                </div>
+                <input
+                  id="order-product-search-input"
+                  type="text"
+                  value="${escapeHtml(draft.productSearch || '')}"
+                  oninput="onOrderProductSearchInput(this.value)"
+                  placeholder="Mahsulot nomini yozib tez toping..."
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+                <div class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-0.5">
+                  ${filteredGridProds.length === 0 ? `
+                    <p class="col-span-2 text-xs text-slate-400 text-center py-3">Mahsulot topilmadi.</p>
+                  ` : filteredGridProds.map((p) => {
+                    const reservedInCart = getCartQtyForProduct(p.id);
+                    const remaining = Math.max(0, p.stock - reservedInCart);
+                    const isSelected = selectedProd && selectedProd.id === p.id;
+                    const prodImg = p.imageData || (draft.productImages && draft.productImages[p.id]) || '';
+                    return `
+                      <button
+                        type="button"
+                        onclick="onSelectOrderProduct('${p.id}')"
+                        class="text-left p-2 rounded-2xl border transition flex items-center gap-2 ${
+                          isSelected
+                            ? 'border-teal-700 bg-teal-50/90 ring-1 ring-teal-700'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }"
+                      >
+                        ${prodImg ? `
+                          <img src="${prodImg}" alt="${escapeHtml(p.name)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200" />
+                        ` : `
+                          <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center text-sm font-bold shrink-0">📦</div>
+                        `}
+                        <div class="min-w-0 flex-1">
+                          <p class="text-[11px] font-extrabold text-slate-900 line-clamp-2 leading-tight">${escapeHtml(p.name)}</p>
+                          <p class="text-[10px] font-bold mt-0.5 ${remaining > 0 ? 'text-emerald-700' : 'text-rose-600'}">
+                            Qoldiq: ${remaining}
+                          </p>
+                          <p class="text-[10px] font-semibold text-slate-600 truncate">${formatSom(p.sellPrice)}</p>
+                        </div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          })() : `
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Mahsulotni tanlang</label>
+              <select
+                onchange="onSelectOrderProduct(this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              >
+                ${availableProducts.map((p) => {
+                  const reservedInCart = getCartQtyForProduct(p.id);
+                  const remaining = Math.max(0, p.stock - reservedInCart);
+                  return `
+                    <option value="${p.id}" ${selectedProd && selectedProd.id === p.id ? 'selected' : ''}>
+                      ${escapeHtml(p.name)} — Qoldiq: ${remaining} | ${formatSom(p.sellPrice)}
+                    </option>
+                  `;
+                }).join('')}
+              </select>
+            </div>
+          `}
 
           ${selectedProd ? (() => {
             const reservedInCart = getCartQtyForProduct(selectedProd.id);
             const remaining = Math.max(0, selectedProd.stock - reservedInCart);
+            const activeProdImg = selectedProd.imageData || (draft.productImages && draft.productImages[selectedProd.id]) || '';
             return `
-              <div class="bg-slate-50 rounded-2xl p-2.5 flex items-center justify-between border border-slate-200/70">
-                <div>
-                  <p class="text-[11px] font-semibold text-slate-600">Omborda mavjud:</p>
-                  <p class="text-xs font-extrabold ${remaining > 10 ? 'text-emerald-700' : remaining > 0 ? 'text-amber-600' : 'text-rose-600'}">
-                    ${remaining} ta <span class="font-normal text-slate-500">(Jami: ${selectedProd.stock})</span>
-                  </p>
+              <div class="bg-slate-50 rounded-2xl p-2.5 flex items-center justify-between gap-2 border border-slate-200/70">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${activeProdImg ? `
+                    <img src="${activeProdImg}" alt="${escapeHtml(selectedProd.name)}" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-slate-200" />
+                  ` : ''}
+                  <div class="min-w-0">
+                    <p class="text-[11px] font-bold text-slate-900 truncate">${escapeHtml(selectedProd.name)}</p>
+                    <p class="text-xs font-extrabold ${remaining > 10 ? 'text-emerald-700' : remaining > 0 ? 'text-amber-600' : 'text-rose-600'}">
+                      ${remaining} ta <span class="font-normal text-slate-500">(Jami: ${selectedProd.stock})</span>
+                    </p>
+                  </div>
                 </div>
-                <div class="text-right">
+                <div class="text-right shrink-0">
                   <p class="text-[10px] text-slate-500">Standart narx</p>
                   <p class="text-xs font-bold text-slate-800">${formatSom(selectedProd.sellPrice)}</p>
                 </div>
               </div>
+
+
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
@@ -1838,6 +1908,26 @@
       if (field === 'paymentType' || field === 'qty' || field === 'customSellPrice') {
         renderContent();
       }
+    }
+
+    function onOrderProductSearchInput(val) {
+      state.draftOrder.productSearch = val;
+      saveState(state);
+      renderContent();
+      setTimeout(() => {
+        const inp = document.getElementById('order-product-search-input');
+        if (inp) {
+          inp.focus();
+          const len = inp.value.length;
+          try { inp.setSelectionRange(len, len); } catch (e) {}
+        }
+      }, 0);
+    }
+
+    function clearProductSearchFilter() {
+      state.draftOrder.productSearch = '';
+      saveState(state);
+      renderContent();
     }
 
     function onSelectOrderProduct(productId) {
@@ -2844,15 +2934,22 @@
 
           <div class="space-y-2 max-h-64 overflow-y-auto">
             ${filteredShops.map((shop) => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(shop.name)}</p>
-                  <p class="text-[11px] text-slate-500 mt-0.5">
-                    📍 ${escapeHtml(shop.address || 'Manzil kiritilmagan')}
-                  </p>
-                  <p class="text-[11px] text-teal-800 font-semibold mt-0.5">
-                    📞 ${escapeHtml(shop.phone || 'Tel raqam kiritilmagan')}
-                  </p>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-2.5 min-w-0">
+                  ${shop.imageData ? `
+                    <img src="${shop.imageData}" alt="${escapeHtml(shop.name)}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 mt-0.5" />
+                  ` : `
+                    <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0 mt-0.5">🏪</div>
+                  `}
+                  <div class="min-w-0">
+                    <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(shop.name)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                      📍 ${escapeHtml(shop.address || 'Manzil kiritilmagan')}
+                    </p>
+                    <p class="text-[11px] text-teal-800 font-semibold mt-0.5">
+                      📞 ${escapeHtml(shop.phone || 'Tel raqam kiritilmagan')}
+                    </p>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -2881,13 +2978,22 @@
           </div>
 
           <div class="space-y-2 max-h-72 overflow-y-auto">
-            ${filteredProducts.map((p) => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
-                  <p class="text-[11px] text-slate-500">
-                    ${isAdmin ? `Tan: ${formatSom(p.costPrice)} • ` : ''}Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
-                  </p>
+            ${filteredProducts.map((p) => {
+              const pImg = p.imageData || (state.draftOrder && state.draftOrder.productImages && state.draftOrder.productImages[p.id]) || '';
+              return `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${pImg ? `
+                    <img src="${pImg}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                  ` : `
+                    <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-sm text-slate-400 shrink-0">📦</div>
+                  `}
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                    <p class="text-[11px] text-slate-500">
+                      ${isAdmin ? `Tan: ${formatSom(p.costPrice)} • ` : ''}Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
+                    </p>
+                  </div>
                 </div>
                 ${isAdmin ? `
                   <button
@@ -2899,7 +3005,8 @@
                   </button>
                 ` : ''}
               </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </section>
 
@@ -3079,7 +3186,95 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       showToast('Agent nomlari yangilandi!');
     }
 
+    let modalPendingImageData = '';
+
+    function compressImageFileToDataUrl(file, callback) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxDim = 480;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else if (h >= w && h > maxDim) {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          callback(dataUrl);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderModalImagePickerHtml(labelText, fallbackEmoji, previewId, galleryInputId, cameraInputId, clearFnName) {
+      const hasImg = Boolean(modalPendingImageData);
+      return `
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${hasImg ? `
+                <img id="${previewId}" src="${modalPendingImageData}" alt="Rasm" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
+              ` : `
+                <div id="${previewId}" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">${fallbackEmoji}</div>
+              `}
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(labelText)}</p>
+                <p class="text-[10px] text-slate-500 truncate">${hasImg ? 'Rasm tanlangan' : 'Xotira yoki kamera orqali yuklang'}</p>
+              </div>
+            </div>
+            ${hasImg ? `
+              <button
+                type="button"
+                onclick="${clearFnName}()"
+                class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold shrink-0"
+              >
+                O'chirish
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <label class="py-2 px-2.5 rounded-xl bg-white border border-slate-200 hover:bg-teal-50 text-teal-800 text-[11px] font-bold text-center cursor-pointer transition">
+              🖼 Xotiradan tanlash
+              <input id="${galleryInputId}" type="file" accept="image/*" class="hidden" />
+            </label>
+            <label class="py-2 px-2.5 rounded-xl bg-white border border-slate-200 hover:bg-teal-50 text-teal-800 text-[11px] font-bold text-center cursor-pointer transition">
+              📷 Kamera orqali rasm
+              <input id="${cameraInputId}" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+          </div>
+        </div>
+      `;
+    }
+
+    function bindModalImageInputs(galleryInputId, cameraInputId, onImageReady) {
+      const gEl = document.getElementById(galleryInputId);
+      const cEl = document.getElementById(cameraInputId);
+      const handler = (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        compressImageFileToDataUrl(file, (dataUrl) => {
+          modalPendingImageData = dataUrl;
+          onImageReady(dataUrl);
+        });
+      };
+      if (gEl) gEl.addEventListener('change', handler);
+      if (cEl) cEl.addEventListener('change', handler);
+    }
+
     function openAddShopModal() {
+      modalPendingImageData = '';
       openActionModal(
         '🏪 Yangi do\'kon qo\'shish',
         `
@@ -3096,12 +3291,35 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
               <input id="add-shop-phone" type="tel" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold" />
             </div>
+            ${renderModalImagePickerHtml("Do'kon rasmi", '🏪', 'add-shop-img-preview', 'add-shop-img-gallery', 'add-shop-img-camera', 'clearAddShopImage')}
             <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
               Saqlash
             </button>
           </form>
         `
       );
+      bindModalImageInputs('add-shop-img-gallery', 'add-shop-img-camera', () => {
+        const curName = document.getElementById('add-shop-name')?.value || '';
+        const curAddr = document.getElementById('add-shop-address')?.value || '';
+        const curPhone = document.getElementById('add-shop-phone')?.value || '';
+        openAddShopModal();
+        const savedImg = modalPendingImageData;
+        modalPendingImageData = savedImg;
+        if (document.getElementById('add-shop-name')) document.getElementById('add-shop-name').value = curName;
+        if (document.getElementById('add-shop-address')) document.getElementById('add-shop-address').value = curAddr;
+        if (document.getElementById('add-shop-phone')) document.getElementById('add-shop-phone').value = curPhone;
+      });
+    }
+
+    function clearAddShopImage() {
+      const curName = document.getElementById('add-shop-name')?.value || '';
+      const curAddr = document.getElementById('add-shop-address')?.value || '';
+      const curPhone = document.getElementById('add-shop-phone')?.value || '';
+      modalPendingImageData = '';
+      openAddShopModal();
+      if (document.getElementById('add-shop-name')) document.getElementById('add-shop-name').value = curName;
+      if (document.getElementById('add-shop-address')) document.getElementById('add-shop-address').value = curAddr;
+      if (document.getElementById('add-shop-phone')) document.getElementById('add-shop-phone').value = curPhone;
     }
 
     function submitAddShop(event) {
@@ -3109,6 +3327,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const name = document.getElementById('add-shop-name').value.trim();
       const address = document.getElementById('add-shop-address').value.trim();
       const phone = document.getElementById('add-shop-phone').value.trim();
+      const imageData = modalPendingImageData || '';
       if (!name) return;
 
       if (state.shops.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
@@ -3116,8 +3335,13 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         return;
       }
 
-      state.shops.push({ id: `shop_${Date.now()}`, name, address, phone });
+      const newShop = { id: `shop_${Date.now()}`, name, address, phone };
+      if (imageData) {
+        newShop.imageData = imageData;
+      }
+      state.shops.push(newShop);
       state.draftOrder.shopName = name;
+      modalPendingImageData = '';
       shopDropdownOpen = false;
       saveState(state);
       closeActionModal();
@@ -3128,6 +3352,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
     function openEditShopModal(shopId) {
       const shop = state.shops.find((s) => s.id === shopId);
       if (!shop) return;
+      modalPendingImageData = shop.imageData || '';
 
       openActionModal(
         '✏️ Do\'kon ma\'lumotlarini tahrirlash',
@@ -3145,12 +3370,40 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
               <input id="edit-shop-phone" type="tel" value="${escapeHtml(shop.phone || '')}" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold" />
             </div>
+            ${renderModalImagePickerHtml("Do'kon rasmi", '🏪', 'edit-shop-img-preview', 'edit-shop-img-gallery', 'edit-shop-img-camera', 'clearEditShopImage')}
             <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold">
               Saqlash
             </button>
           </form>
         `
       );
+      bindModalImageInputs('edit-shop-img-gallery', 'edit-shop-img-camera', (dataUrl) => {
+        const curName = document.getElementById('edit-shop-name')?.value || shop.name;
+        const curAddr = document.getElementById('edit-shop-address')?.value || '';
+        const curPhone = document.getElementById('edit-shop-phone')?.value || '';
+        openEditShopModal(shop.id);
+        modalPendingImageData = dataUrl;
+        if (document.getElementById('edit-shop-name')) document.getElementById('edit-shop-name').value = curName;
+        if (document.getElementById('edit-shop-address')) document.getElementById('edit-shop-address').value = curAddr;
+        if (document.getElementById('edit-shop-phone')) document.getElementById('edit-shop-phone').value = curPhone;
+      });
+    }
+
+    function clearEditShopImage() {
+      const nameInput = document.getElementById('edit-shop-name');
+      const addrInput = document.getElementById('edit-shop-address');
+      const phoneInput = document.getElementById('edit-shop-phone');
+      const curName = nameInput ? nameInput.value : '';
+      const curAddr = addrInput ? addrInput.value : '';
+      const curPhone = phoneInput ? phoneInput.value : '';
+      modalPendingImageData = '';
+      const prevEl = document.getElementById('edit-shop-img-preview');
+      if (prevEl) {
+        prevEl.outerHTML = `<div id="edit-shop-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">🏪</div>`;
+      }
+      if (nameInput) nameInput.value = curName;
+      if (addrInput) addrInput.value = curAddr;
+      if (phoneInput) phoneInput.value = curPhone;
     }
 
     function submitEditShop(event, shopId) {
@@ -3167,6 +3420,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       shop.name = newName;
       shop.address = newAddress;
       shop.phone = newPhone;
+      if (modalPendingImageData) {
+        shop.imageData = modalPendingImageData;
+      } else {
+        delete shop.imageData;
+      }
+      modalPendingImageData = '';
 
       state.orders.forEach((o) => {
         if (o.shopName === oldName) o.shopName = newName;
@@ -3182,6 +3441,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
     }
 
     function openAddProductModal() {
+      modalPendingImageData = '';
       openActionModal(
         '🆕 Yangi mahsulot qo\'shish',
         `
@@ -3204,12 +3464,33 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Boshlang'ich ombor qoldig'i</label>
               <input id="new-prod-stock" type="number" min="0" required value="50" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
             </div>
+            ${renderModalImagePickerHtml('Mahsulot rasmi', '📦', 'new-prod-img-preview', 'new-prod-img-gallery', 'new-prod-img-camera', 'clearAddProductImage')}
             <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
               Mahsulotni qo'shish
             </button>
           </form>
         `
       );
+      bindModalImageInputs('new-prod-img-gallery', 'new-prod-img-camera', (dataUrl) => {
+        const curName = document.getElementById('new-prod-name')?.value || '';
+        const curCost = document.getElementById('new-prod-cost')?.value || '';
+        const curSell = document.getElementById('new-prod-sell')?.value || '';
+        const curStock = document.getElementById('new-prod-stock')?.value || '50';
+        openAddProductModal();
+        modalPendingImageData = dataUrl;
+        if (document.getElementById('new-prod-name')) document.getElementById('new-prod-name').value = curName;
+        if (document.getElementById('new-prod-cost')) document.getElementById('new-prod-cost').value = curCost;
+        if (document.getElementById('new-prod-sell')) document.getElementById('new-prod-sell').value = curSell;
+        if (document.getElementById('new-prod-stock')) document.getElementById('new-prod-stock').value = curStock;
+      });
+    }
+
+    function clearAddProductImage() {
+      modalPendingImageData = '';
+      const prevEl = document.getElementById('new-prod-img-preview');
+      if (prevEl) {
+        prevEl.outerHTML = `<div id="new-prod-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">📦</div>`;
+      }
     }
 
     function submitAddProduct(event) {
@@ -3218,10 +3499,15 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const costPrice = parseFloat(document.getElementById('new-prod-cost').value) || 0;
       const sellPrice = parseFloat(document.getElementById('new-prod-sell').value) || 0;
       const stock = Math.max(0, parseInt(document.getElementById('new-prod-stock').value, 10) || 0);
+      const imageData = modalPendingImageData || '';
       if (!name) return;
 
       const newId = `p_${Date.now()}`;
-      state.products.push({ id: newId, name, costPrice, sellPrice, stock });
+      const newProd = { id: newId, name, costPrice, sellPrice, stock };
+      if (imageData) {
+        newProd.imageData = imageData;
+      }
+      state.products.push(newProd);
       if (stock > 0) {
         state.stockLogs.unshift({
           id: `log_${Date.now()}`,
@@ -3233,6 +3519,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         });
       }
 
+      modalPendingImageData = '';
       saveState(state);
       closeActionModal();
       renderContent();
@@ -3242,6 +3529,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
     function openEditProductModal(productId) {
       const prod = state.products.find((p) => p.id === productId);
       if (!prod) return;
+      modalPendingImageData = prod.imageData || (state.draftOrder && state.draftOrder.productImages && state.draftOrder.productImages[productId]) || '';
 
       openActionModal(
         '✏️ Mahsulotni tahrirlash',
@@ -3265,12 +3553,33 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Ombor qoldig'i</label>
               <input id="edit-prod-stock" type="number" min="0" required value="${prod.stock}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
             </div>
+            ${renderModalImagePickerHtml('Mahsulot rasmi', '📦', 'edit-prod-img-preview', 'edit-prod-img-gallery', 'edit-prod-img-camera', 'clearEditProductImage')}
             <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold">
               O'zgarishlarni saqlash
             </button>
           </form>
         `
       );
+      bindModalImageInputs('edit-prod-img-gallery', 'edit-prod-img-camera', (dataUrl) => {
+        const curName = document.getElementById('edit-prod-name')?.value || prod.name;
+        const curCost = document.getElementById('edit-prod-cost')?.value ?? prod.costPrice;
+        const curSell = document.getElementById('edit-prod-sell')?.value ?? prod.sellPrice;
+        const curStock = document.getElementById('edit-prod-stock')?.value ?? prod.stock;
+        openEditProductModal(prod.id);
+        modalPendingImageData = dataUrl;
+        if (document.getElementById('edit-prod-name')) document.getElementById('edit-prod-name').value = curName;
+        if (document.getElementById('edit-prod-cost')) document.getElementById('edit-prod-cost').value = curCost;
+        if (document.getElementById('edit-prod-sell')) document.getElementById('edit-prod-sell').value = curSell;
+        if (document.getElementById('edit-prod-stock')) document.getElementById('edit-prod-stock').value = curStock;
+      });
+    }
+
+    function clearEditProductImage() {
+      modalPendingImageData = '';
+      const prevEl = document.getElementById('edit-prod-img-preview');
+      if (prevEl) {
+        prevEl.outerHTML = `<div id="edit-prod-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">📦</div>`;
+      }
     }
 
     function submitEditProduct(event, productId) {
@@ -3288,6 +3597,18 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       prod.costPrice = newCost;
       prod.sellPrice = newSell;
       prod.stock = newStock;
+
+      if (modalPendingImageData) {
+        prod.imageData = modalPendingImageData;
+        state.draftOrder.productImages = state.draftOrder.productImages || {};
+        state.draftOrder.productImages[productId] = modalPendingImageData;
+      } else {
+        delete prod.imageData;
+        if (state.draftOrder.productImages) {
+          delete state.draftOrder.productImages[productId];
+        }
+      }
+      modalPendingImageData = '';
 
       state.draftOrder.cart.forEach((c) => {
         if (c.productId === productId) {

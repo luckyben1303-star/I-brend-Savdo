@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="Savdo & Ombor" />
   <link id="pwa-manifest-link" rel="manifest" href="" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
-  <title>Savdo &amp; Ombor — Mobil Savdo va Ombor Boshqaruvi</title>
+  <title>Savdo &amp; Ombor — Mobil Savdo, Ombor va Direktor Boshqaruvi</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,6 +39,10 @@
       display: flex;
       flex-direction: column;
       box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+    }
+
+    .android-shell.director-wide {
+      max-width: 1120px;
     }
 
     @media (min-width: 640px) {
@@ -145,7 +149,7 @@
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">Foydalanuvchi profilini tanlash</h2>
-            <p class="text-xs text-slate-500">ADMIN (Supervayzer) yoki Agent sifatida kiring</p>
+            <p class="text-xs text-slate-500">Direktor, ADMIN (Supervayzer) yoki Agent sifatida kiring</p>
           </div>
           <button type="button" onclick="closeRoleModal()" class="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
@@ -188,6 +192,15 @@
       return `${y}-${m}-${d}`;
     }
 
+    function getDateOffsetStr(daysAgo) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() - daysAgo);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
     function getNowTimeStr() {
       const now = new Date();
       const hh = String(now.getHours()).padStart(2, '0');
@@ -197,7 +210,8 @@
 
     function formatSom(amount) {
       const num = Number(amount) || 0;
-      return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
+      const sign = num < 0 ? '-' : '';
+      return `${sign}${Math.round(Math.abs(num)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
     }
 
     function escapeHtml(str) {
@@ -275,6 +289,39 @@
         return scored.map((e) => e.shop).slice(0, 12);
       }
       return scored.map((e) => e.shop).slice(0, 10);
+    }
+
+    function getRangeForFilter(flt) {
+      const today = getTodayStr();
+      const now = new Date();
+      const period = (flt && flt.period) || 'daily';
+
+      if (period === 'daily') {
+        return { start: today, end: today, label: `Kunlik (${today})` };
+      }
+      if (period === 'weekly') {
+        const start = getDateOffsetStr(6);
+        return { start, end: today, label: `Haftalik (${start} — ${today})` };
+      }
+      if (period === 'monthly') {
+        const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        return { start, end: today, label: `Oylik (${start} — ${today})` };
+      }
+      if (period === 'yearly') {
+        const start = `${now.getFullYear()}-01-01`;
+        return { start, end: today, label: `Yillik (${start} — ${today})` };
+      }
+
+      const start = (flt && flt.startDate) || today;
+      const end = (flt && flt.endDate) || today;
+      return start <= end
+        ? { start, end, label: `Muddat (${start} — ${end})` }
+        : { start: end, end: start, label: `Muddat (${end} — ${start})` };
+    }
+
+    function isDateInRange(dateStr, range) {
+      if (!dateStr) return false;
+      return dateStr >= range.start && dateStr <= range.end;
     }
 
     function createInitialState() {
@@ -403,6 +450,8 @@
           date: today,
           paymentType: 'Naqd',
           selectedProductId: 'p_1',
+          productSearch: '',
+          productImages: {},
           qty: 4,
           customSellPrice: 150000,
           cart: []
@@ -415,12 +464,20 @@
           lastSyncAt: ''
         },
         filters: {
-          sales: { open: false, date: today, payment: '', agent: '', shop: '' },
+          sales: { open: false, period: 'daily', date: today, startDate: today, endDate: today, payment: '', agent: '', shop: '' },
           order: { open: false, date: '', payment: '', shop: '' },
           stock: { open: false, search: '', level: '', logType: '' },
-          debts: { open: false, date: '', shop: '', agent: '', status: 'active' },
-          expense: { open: false, date: '', category: '', agent: '' },
+          debts: { open: false, period: 'all', date: '', startDate: `${new Date().getFullYear()}-01-01`, endDate: today, shop: '', agent: '', status: 'active' },
+          expense: { open: false, period: 'daily', date: today, startDate: today, endDate: today, category: '', agent: '' },
           settings: { open: false, shopSearch: '', prodSearch: '', prodStockFilter: '' }
+        },
+        sectionFilters: {
+          kpi: { period: 'daily', startDate: today, endDate: today, agent: '' },
+          payments: { period: 'daily', startDate: today, endDate: today, agent: '' },
+          agents: { period: 'daily', startDate: today, endDate: today },
+          debts: { period: 'yearly', startDate: `${new Date().getFullYear()}-01-01`, endDate: today, agent: '' },
+          expenses: { period: 'daily', startDate: today, endDate: today, agent: '' },
+          stock: { period: 'daily', startDate: today, endDate: today, search: '', level: '' }
         }
       };
     }
@@ -435,6 +492,8 @@
         }
         const parsed = JSON.parse(raw);
         const defaults = createInitialState();
+        const pf = parsed.filters || {};
+        const sf = parsed.sectionFilters || {};
         return {
           ...defaults,
           ...parsed,
@@ -442,12 +501,20 @@
           draftOrder: { ...defaults.draftOrder, ...(parsed.draftOrder || {}) },
           cloud: { ...defaults.cloud, ...(parsed.cloud || {}) },
           filters: {
-            sales: { ...defaults.filters.sales, ...((parsed.filters || {}).sales || {}) },
-            order: { ...defaults.filters.order, ...((parsed.filters || {}).order || {}) },
-            stock: { ...defaults.filters.stock, ...((parsed.filters || {}).stock || {}) },
-            debts: { ...defaults.filters.debts, ...((parsed.filters || {}).debts || {}) },
-            expense: { ...defaults.filters.expense, ...((parsed.filters || {}).expense || {}) },
-            settings: { ...defaults.filters.settings, ...((parsed.filters || {}).settings || {}) }
+            sales: { ...defaults.filters.sales, ...(pf.sales || {}) },
+            order: { ...defaults.filters.order, ...(pf.order || {}) },
+            stock: { ...defaults.filters.stock, ...(pf.stock || {}) },
+            debts: { ...defaults.filters.debts, ...(pf.debts || {}) },
+            expense: { ...defaults.filters.expense, ...(pf.expense || {}) },
+            settings: { ...defaults.filters.settings, ...(pf.settings || {}) }
+          },
+          sectionFilters: {
+            kpi: { ...defaults.sectionFilters.kpi, ...(sf.kpi || {}) },
+            payments: { ...defaults.sectionFilters.payments, ...(sf.payments || {}) },
+            agents: { ...defaults.sectionFilters.agents, ...(sf.agents || {}) },
+            debts: { ...defaults.sectionFilters.debts, ...(sf.debts || {}) },
+            expenses: { ...defaults.sectionFilters.expenses, ...(sf.expenses || {}) },
+            stock: { ...defaults.sectionFilters.stock, ...(sf.stock || {}) }
           }
         };
       } catch (err) {
@@ -717,6 +784,7 @@
     }
 
     function getRoleLabel(role) {
+      if (role === 'DIRECTOR') return 'Direktor';
       if (role === 'ADMIN') return 'ADMIN (Supervayzer)';
       if (role === 'AGENT_1') return state.agents.AGENT_1 || '1-Agent';
       if (role === 'AGENT_2') return state.agents.AGENT_2 || '2-Agent';
@@ -731,8 +799,160 @@
 
     function updateSectionFilter(sectionKey, field, value) {
       state.filters[sectionKey][field] = value;
+      if (field === 'startDate' || field === 'endDate') {
+        state.filters[sectionKey].period = 'custom';
+      }
       saveState(state);
       renderContent();
+    }
+
+    function setTabPeriodFilter(sectionKey, period) {
+      const flt = state.filters[sectionKey];
+      if (!flt) return;
+      flt.period = period;
+      const today = getTodayStr();
+      if (period === 'daily') {
+        flt.startDate = today;
+        flt.endDate = today;
+        flt.date = today;
+      } else if (period === 'weekly') {
+        flt.startDate = getDateOffsetStr(6);
+        flt.endDate = today;
+        flt.date = '';
+      } else if (period === 'monthly') {
+        const now = new Date();
+        flt.startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        flt.endDate = today;
+        flt.date = '';
+      } else if (period === 'yearly') {
+        const now = new Date();
+        flt.startDate = `${now.getFullYear()}-01-01`;
+        flt.endDate = today;
+        flt.date = '';
+      } else if (period === 'all') {
+        flt.startDate = '';
+        flt.endDate = '';
+        flt.date = '';
+      }
+      saveState(state);
+      renderContent();
+    }
+
+    function renderPeriodSelectorBlock(sectionKey, options = {}) {
+      const flt = state.filters[sectionKey];
+      const includeAll = Boolean(options.includeAll);
+      const period = flt.period || (flt.date ? 'daily' : (includeAll ? 'all' : 'daily'));
+      const today = getTodayStr();
+
+      let activeStart = flt.startDate || '';
+      let activeEnd = flt.endDate || '';
+      if (period === 'daily') {
+        activeStart = flt.date || today;
+        activeEnd = flt.date || today;
+      } else if (period === 'weekly') {
+        activeStart = getDateOffsetStr(6);
+        activeEnd = today;
+      } else if (period === 'monthly') {
+        const now = new Date();
+        activeStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        activeEnd = today;
+      } else if (period === 'yearly') {
+        const now = new Date();
+        activeStart = `${now.getFullYear()}-01-01`;
+        activeEnd = today;
+      } else if (period === 'all') {
+        activeStart = '';
+        activeEnd = '';
+      }
+
+      const items = [
+        { id: 'daily', label: 'Kunlik' },
+        { id: 'weekly', label: 'Haftalik' },
+        { id: 'monthly', label: 'Oylik' },
+        { id: 'yearly', label: 'Yillik' },
+        { id: 'custom', label: 'Sana' }
+      ];
+      if (includeAll) {
+        items.push({ id: 'all', label: 'Barchasi' });
+      }
+
+      return `
+        <div class="space-y-2">
+          <div class="flex flex-wrap gap-1">
+            ${items.map((it) => {
+              const active = period === it.id;
+              return `
+                <button
+                  type="button"
+                  onclick="setTabPeriodFilter('${sectionKey}', '${it.id}')"
+                  class="px-2 py-1 rounded-lg text-[10px] font-bold transition border ${
+                    active
+                      ? 'bg-teal-700 text-white border-teal-700'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }"
+                >
+                  ${it.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Boshlanish sanasi</label>
+              <input
+                type="date"
+                value="${escapeHtml(activeStart)}"
+                onchange="updateSectionFilter('${sectionKey}', 'startDate', this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Tugash sanasi</label>
+              <input
+                type="date"
+                value="${escapeHtml(activeEnd)}"
+                onchange="updateSectionFilter('${sectionKey}', 'endDate', this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+              />
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function matchesTabPeriodFilter(dateStr, flt, defaultAll = false) {
+      if (!flt) return true;
+      const period = flt.period || (flt.date ? 'daily' : (defaultAll ? 'all' : 'daily'));
+      if (period === 'all') return true;
+      const today = getTodayStr();
+      let start = flt.startDate || '';
+      let end = flt.endDate || '';
+
+      if (period === 'daily') {
+        const d = flt.date || today;
+        return dateStr === d;
+      }
+      if (period === 'weekly') {
+        start = getDateOffsetStr(6);
+        end = today;
+      } else if (period === 'monthly') {
+        const now = new Date();
+        start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        end = today;
+      } else if (period === 'yearly') {
+        const now = new Date();
+        start = `${now.getFullYear()}-01-01`;
+        end = today;
+      }
+
+      if (!start && !end) return true;
+      if (start && end) {
+        const lo = start <= end ? start : end;
+        const hi = start <= end ? end : start;
+        return Boolean(dateStr) && dateStr >= lo && dateStr <= hi;
+      }
+      if (start) return Boolean(dateStr) && dateStr >= start;
+      return Boolean(dateStr) && dateStr <= end;
     }
 
     function resetSectionFilter(sectionKey, defaultsObj) {
@@ -746,6 +966,13 @@
       const modal = document.getElementById('role-modal');
       const list = document.getElementById('role-options-list');
       const profiles = [
+        {
+          id: 'DIRECTOR',
+          title: 'Direktor',
+          desc: 'Yagona boshqaruv dashboard: kunlik, haftalik, oylik, yillik foyda-zarar, xarajatlar, qarzlar, ombor qoldig\'i va agentlar tahlili',
+          badge: 'Rahbar',
+          badgeClass: 'bg-indigo-100 text-indigo-800'
+        },
         {
           id: 'ADMIN',
           title: 'ADMIN (Supervayzer)',
@@ -805,13 +1032,18 @@
     function normalizeTabForRole() {
       const allowed = getVisibleTabsForRole(state.currentRole).map((t) => t.id);
       if (!allowed.includes(state.activeTab)) {
-        state.activeTab = 'sales';
+        state.activeTab = state.currentRole === 'DIRECTOR' ? 'dashboard' : 'sales';
       }
     }
 
     function selectRole(role) {
       state.currentRole = role;
       shopDropdownOpen = false;
+      if (role === 'DIRECTOR') {
+        state.activeTab = 'dashboard';
+      } else if (state.activeTab === 'dashboard') {
+        state.activeTab = 'sales';
+      }
       normalizeTabForRole();
       saveState(state);
       closeRoleModal();
@@ -826,6 +1058,7 @@
     }
 
     function closeActionModal() {
+      modalPendingImageData = '';
       document.getElementById('action-modal').classList.add('hidden');
     }
 
@@ -850,15 +1083,647 @@
     }
 
     // =========================================================================
+    // 2B. DIREKTOR DASHBOARD & SOZLAMALAR (Yagona faylga birlashtirilgan)
+    // =========================================================================
+    function setSectionPeriod(sectionKey, period) {
+      const flt = state.sectionFilters[sectionKey];
+      if (!flt) return;
+      flt.period = period;
+      const today = getTodayStr();
+      if (period === 'daily') {
+        flt.startDate = today;
+        flt.endDate = today;
+      } else if (period === 'weekly') {
+        flt.startDate = getDateOffsetStr(6);
+        flt.endDate = today;
+      } else if (period === 'monthly') {
+        const now = new Date();
+        flt.startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        flt.endDate = today;
+      } else if (period === 'yearly') {
+        const now = new Date();
+        flt.startDate = `${now.getFullYear()}-01-01`;
+        flt.endDate = today;
+      }
+      saveState(state);
+      renderContent();
+    }
+
+    function updateDirectorSectionFilter(sectionKey, field, value) {
+      const flt = state.sectionFilters[sectionKey];
+      if (!flt) return;
+      flt[field] = value;
+      if (field === 'startDate' || field === 'endDate') {
+        flt.period = 'custom';
+      }
+      saveState(state);
+      renderContent();
+    }
+
+    function renderDirectorSectionFilterBar(sectionKey, options = {}) {
+      const flt = state.sectionFilters[sectionKey];
+      const range = getRangeForFilter(flt);
+      const showAgent = Boolean(options.showAgent);
+      const periods = [
+        { id: 'daily', label: 'Kunlik' },
+        { id: 'weekly', label: 'Haftalik' },
+        { id: 'monthly', label: 'Oylik' },
+        { id: 'yearly', label: 'Yillik' },
+        { id: 'custom', label: 'Muddat (Filtr)' }
+      ];
+
+      return `
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <span class="text-[11px] font-bold text-slate-600">📅 ${escapeHtml(range.label)}</span>
+            <div class="flex flex-wrap gap-1">
+              ${periods.map((p) => {
+                const active = flt.period === p.id;
+                return `
+                  <button
+                    type="button"
+                    onclick="setSectionPeriod('${sectionKey}', '${p.id}')"
+                    class="px-2.5 py-1 rounded-xl text-[11px] font-bold transition border ${
+                      active
+                        ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }"
+                  >
+                    ${p.label}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 ${showAgent ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-2">
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Boshlanish sanasi</label>
+              <input
+                type="date"
+                value="${escapeHtml(range.start)}"
+                onchange="updateDirectorSectionFilter('${sectionKey}', 'startDate', this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            <div>
+              <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Tugash sanasi</label>
+              <input
+                type="date"
+                value="${escapeHtml(range.end)}"
+                onchange="updateDirectorSectionFilter('${sectionKey}', 'endDate', this.value)"
+                class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+            ${showAgent ? `
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Agent filtri</label>
+                <select
+                  onchange="updateDirectorSectionFilter('${sectionKey}', 'agent', this.value)"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  <option value="">Barcha agentlar</option>
+                  <option value="AGENT_1" ${flt.agent === 'AGENT_1' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_1)}</option>
+                  <option value="AGENT_2" ${flt.agent === 'AGENT_2' ? 'selected' : ''}>${escapeHtml(state.agents.AGENT_2)}</option>
+                </select>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDirectorDashboardTab() {
+      const sf = state.sectionFilters;
+
+      const kpiRange = getRangeForFilter(sf.kpi);
+      const kpiOrders = state.orders.filter((o) => {
+        if (!isDateInRange(o.date, kpiRange)) return false;
+        if (sf.kpi.agent && o.role !== sf.kpi.agent) return false;
+        return true;
+      });
+      const kpiExpenses = state.expenses.filter((e) => {
+        if (!isDateInRange(e.date, kpiRange)) return false;
+        if (sf.kpi.agent && e.role !== sf.kpi.agent) return false;
+        return true;
+      });
+      const totalRevenue = kpiOrders.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
+      const grossProfit = kpiOrders.reduce((s, o) => s + (Number(o.profit) || 0), 0);
+      const totalKpiExpenses = kpiExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const netProfitOrLoss = grossProfit - totalKpiExpenses;
+      const isProfit = netProfitOrLoss >= 0;
+      const kpiPeriodDebt = kpiOrders.reduce((s, o) => s + (Number(o.debtRemaining) || 0), 0);
+
+      const payRange = getRangeForFilter(sf.payments);
+      const payOrders = state.orders.filter((o) => {
+        if (!isDateInRange(o.date, payRange)) return false;
+        if (sf.payments.agent && o.role !== sf.payments.agent) return false;
+        return true;
+      });
+      const byPayment = { Naqd: 0, Click: 0, Qarz: 0 };
+      payOrders.forEach((o) => {
+        byPayment[o.paymentType] = (byPayment[o.paymentType] || 0) + (Number(o.totalAmount) || 0);
+      });
+
+      const agentsRange = getRangeForFilter(sf.agents);
+      const agentStats = ['AGENT_1', 'AGENT_2'].map((roleKey) => {
+        const name = state.agents[roleKey] || roleKey;
+        const aOrders = state.orders.filter((o) => isDateInRange(o.date, agentsRange) && o.role === roleKey);
+        const aExpenses = state.expenses.filter((e) => isDateInRange(e.date, agentsRange) && e.role === roleKey);
+
+        const salesSum = aOrders.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
+        const profitSum = aOrders.reduce((s, o) => s + (Number(o.profit) || 0), 0);
+        const expenseSum = aExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const debtSum = aOrders.reduce((s, o) => s + (Number(o.debtRemaining) || 0), 0);
+        const netResult = profitSum - expenseSum;
+        const unitsSold = aOrders.reduce(
+          (s, o) => s + (o.items || []).reduce((acc, it) => acc + (Number(it.qty) || 0), 0),
+          0
+        );
+
+        const prodMap = {};
+        aOrders.forEach((o) => {
+          (o.items || []).forEach((it) => {
+            if (!prodMap[it.name]) {
+              prodMap[it.name] = { name: it.name, qty: 0, sales: 0, profit: 0 };
+            }
+            prodMap[it.name].qty += Number(it.qty) || 0;
+            prodMap[it.name].sales += (Number(it.qty) || 0) * (Number(it.sellPrice) || 0);
+            prodMap[it.name].profit += (Number(it.qty) || 0) * ((Number(it.sellPrice) || 0) - (Number(it.costPrice) || 0));
+          });
+        });
+        const topProducts = Object.values(prodMap).sort((a, b) => b.sales - a.sales).slice(0, 3);
+
+        return {
+          roleKey,
+          name,
+          ordersCount: aOrders.length,
+          unitsSold,
+          salesSum,
+          profitSum,
+          expenseSum,
+          debtSum,
+          netResult,
+          topProducts
+        };
+      });
+
+      const debtsRange = getRangeForFilter(sf.debts);
+      const filteredDebtOrders = state.orders.filter((o) => {
+        if (!isDateInRange(o.date, debtsRange)) return false;
+        if (sf.debts.agent && o.role !== sf.debts.agent) return false;
+        return (Number(o.debtRemaining) || 0) > 0;
+      });
+      const totalFilteredDebt = filteredDebtOrders.reduce((s, o) => s + (Number(o.debtRemaining) || 0), 0);
+
+      const expRange = getRangeForFilter(sf.expenses);
+      const filteredSectionExpenses = state.expenses.filter((e) => {
+        if (!isDateInRange(e.date, expRange)) return false;
+        if (sf.expenses.agent && e.role !== sf.expenses.agent) return false;
+        return true;
+      });
+      const totalSectionExpenses = filteredSectionExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+      const stockRange = getRangeForFilter(sf.stock);
+      const totalStockUnits = state.products.reduce((s, p) => s + (Number(p.stock) || 0), 0);
+      const totalStockCostValue = state.products.reduce((s, p) => s + (Number(p.stock) || 0) * (Number(p.costPrice) || 0), 0);
+      const totalStockSellValue = state.products.reduce((s, p) => s + (Number(p.stock) || 0) * (Number(p.sellPrice) || 0), 0);
+      const lowStockProducts = state.products.filter((p) => (Number(p.stock) || 0) <= 15);
+
+      const soldInStockPeriod = {};
+      state.orders.forEach((o) => {
+        if (!isDateInRange(o.date, stockRange)) return;
+        (o.items || []).forEach((it) => {
+          soldInStockPeriod[it.productId] = (soldInStockPeriod[it.productId] || 0) + (Number(it.qty) || 0);
+        });
+      });
+
+      const filteredStockProducts = state.products.filter((p) => {
+        if (sf.stock.search && !p.name.toLowerCase().includes(sf.stock.search.toLowerCase().trim())) return false;
+        if (sf.stock.level === 'low' && ((Number(p.stock) || 0) > 15 || (Number(p.stock) || 0) === 0)) return false;
+        if (sf.stock.level === 'out' && (Number(p.stock) || 0) > 0) return false;
+        return true;
+      });
+
+      return `
+        <section class="material-card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">📊 Asosiy Moliyaviy Ko'rsatkichlar</h2>
+              <p class="text-[11px] text-slate-500">Sotuv, sof foyda/zarar, harajatlar va qarzdorlik bo'yicha alohida tahlil</p>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+              Direktor
+            </span>
+          </div>
+
+          ${renderDirectorSectionFilterBar('kpi', { showAgent: true })}
+
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="p-3.5 rounded-2xl border bg-gradient-to-br from-teal-50 to-white border-teal-200/80">
+              <p class="text-[11px] font-bold text-teal-700 uppercase">Jami Sotuv</p>
+              <p class="text-base md:text-lg font-extrabold text-teal-950 mt-1">${formatSom(totalRevenue)}</p>
+              <p class="text-[11px] text-slate-500 mt-1">${kpiOrders.length} ta buyurtma</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl border ${isProfit ? 'bg-gradient-to-br from-emerald-600 to-teal-800 text-white border-emerald-700' : 'bg-gradient-to-br from-rose-600 to-red-800 text-white border-rose-700'}">
+              <p class="text-[11px] font-bold uppercase opacity-90">${isProfit ? 'SOF FOYDA' : 'SOF ZARAR'}</p>
+              <p class="text-base md:text-lg font-extrabold mt-1">${formatSom(netProfitOrLoss)}</p>
+              <p class="text-[11px] opacity-85 mt-1">Yalpi foyda: ${formatSom(grossProfit)}</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl border bg-gradient-to-br from-rose-50 to-white border-rose-200/80">
+              <p class="text-[11px] font-bold text-rose-700 uppercase">Harajatlar</p>
+              <p class="text-base md:text-lg font-extrabold text-rose-950 mt-1">${formatSom(totalKpiExpenses)}</p>
+              <p class="text-[11px] text-slate-500 mt-1">${kpiExpenses.length} ta xarajat yozuvi</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl border bg-gradient-to-br from-amber-50 to-white border-amber-200/80">
+              <p class="text-[11px] font-bold text-amber-800 uppercase">Davrdagi Qarz</p>
+              <p class="text-base md:text-lg font-extrabold text-amber-950 mt-1">${formatSom(kpiPeriodDebt)}</p>
+              <p class="text-[11px] text-amber-800/80 mt-1">Tanlangan muddat bo'yicha</p>
+            </div>
+
+            <div class="p-3.5 rounded-2xl border col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-50 to-white border-indigo-200/80">
+              <p class="text-[11px] font-bold text-indigo-800 uppercase">Ombor Qoldig'i</p>
+              <p class="text-base md:text-lg font-extrabold text-indigo-950 mt-1">${totalStockUnits} ta mahsulot</p>
+              <p class="text-[11px] text-indigo-800/80 mt-1">Qiymati: ${formatSom(totalStockCostValue)}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">💳 To'lov turlari bo'yicha tushum</h3>
+            <p class="text-[11px] text-slate-500">Naqd, Click va qarzga sotuvlarning alohida muddat filtri</p>
+          </div>
+
+          ${renderDirectorSectionFilterBar('payments', { showAgent: true })}
+
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-100">
+              <p class="text-[11px] font-bold text-emerald-800">💵 Naqd tushum</p>
+              <p class="text-xs md:text-sm font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Naqd)}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-blue-50/80 border border-blue-100">
+              <p class="text-[11px] font-bold text-blue-800">💳 Click tushum</p>
+              <p class="text-xs md:text-sm font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Click)}</p>
+            </div>
+            <div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-100">
+              <p class="text-[11px] font-bold text-amber-800">📝 Qarzga berilgan</p>
+              <p class="text-xs md:text-sm font-extrabold text-slate-900 mt-0.5">${formatSom(byPayment.Qarz)}</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="material-card p-4 space-y-3">
+          <div>
+            <h3 class="text-sm md:text-base font-extrabold text-slate-900">👥 Agentlar sotuvi, foydasi va harajatlari</h3>
+            <p class="text-[11px] text-slate-500">Agentlar samaradorligi uchun alohida vaqt filtri</p>
+          </div>
+
+          ${renderDirectorSectionFilterBar('agents', { showAgent: false })}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${agentStats.map((ag) => {
+              const agNetPositive = ag.netResult >= 0;
+              return `
+                <div class="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <p class="text-sm font-extrabold text-slate-900">${escapeHtml(ag.name)}</p>
+                      <p class="text-[11px] text-slate-500">${ag.ordersCount} ta buyurtma • ${ag.unitsSold} birlik mahsulot</p>
+                    </div>
+                    <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full ${
+                      agNetPositive ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                    }">
+                      ${agNetPositive ? 'Sof foyda' : 'Zarar'}: ${formatSom(ag.netResult)}
+                    </span>
+                  </div>
+
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div class="p-2 rounded-xl bg-white border border-slate-200/70">
+                      <p class="text-[10px] font-semibold text-slate-500">Sotuv hajmi</p>
+                      <p class="text-xs font-extrabold text-teal-800 mt-0.5">${formatSom(ag.salesSum)}</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white border border-slate-200/70">
+                      <p class="text-[10px] font-semibold text-slate-500">Keltirgan foyda</p>
+                      <p class="text-xs font-extrabold text-emerald-700 mt-0.5">+${formatSom(ag.profitSum)}</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white border border-slate-200/70">
+                      <p class="text-[10px] font-semibold text-slate-500">Qilgan harajati</p>
+                      <p class="text-xs font-extrabold text-rose-600 mt-0.5">-${formatSom(ag.expenseSum)}</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white border border-slate-200/70">
+                      <p class="text-[10px] font-semibold text-slate-500">Qarzdorlik</p>
+                      <p class="text-xs font-extrabold text-amber-700 mt-0.5">${formatSom(ag.debtSum)}</p>
+                    </div>
+                  </div>
+
+                  ${ag.topProducts.length > 0 ? `
+                    <div class="bg-white rounded-xl p-2.5 border border-slate-200/70 space-y-1">
+                      <p class="text-[10px] font-bold uppercase text-slate-400">Eng ko'p sotgan mahsulotlari:</p>
+                      ${ag.topProducts.map((tp) => `
+                        <div class="flex items-center justify-between text-[11px]">
+                          <span class="text-slate-700 truncate pr-2">• ${escapeHtml(tp.name)} (<strong>${tp.qty} ta</strong>)</span>
+                          <span class="font-bold text-emerald-700 shrink-0">+${formatSom(tp.profit)} foyda</span>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : `
+                    <p class="text-[11px] text-slate-400 italic">Ushbu muddatda mahsulot sotuvi qayd etilmagan.</p>
+                  `}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section class="material-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">📝 Qarzdorliklar ro'yxati</h3>
+                <p class="text-[11px] text-slate-500">To'lanmagan qarzlar (${filteredDebtOrders.length} ta do'kon)</p>
+              </div>
+              <span class="text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-1 rounded-full">
+                ${formatSom(totalFilteredDebt)}
+              </span>
+            </div>
+
+            ${renderDirectorSectionFilterBar('debts', { showAgent: true })}
+
+            ${filteredDebtOrders.length === 0 ? `
+              <p class="text-xs text-slate-400 text-center py-6">Ushbu muddatda qarzdorliklar mavjud emas.</p>
+            ` : `
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                ${filteredDebtOrders.map((ord) => `
+                  <div class="p-3 rounded-2xl bg-amber-50/60 border border-amber-200/80 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(ord.shopName)}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHtml(ord.date)} • ${escapeHtml(ord.agentName)}</p>
+                      <p class="text-[10px] text-slate-500 truncate mt-0.5">
+                        ${(ord.items || []).map((i) => `${escapeHtml(i.name)} ×${i.qty}`).join(', ')}
+                      </p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <p class="text-xs font-extrabold text-rose-700">${formatSom(ord.debtRemaining)}</p>
+                      <p class="text-[10px] text-slate-500">Jami: ${formatSom(ord.totalAmount)}</p>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+
+          <section class="material-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">💸 Harajatlar ro'yxati</h3>
+                <p class="text-[11px] text-slate-500">${filteredSectionExpenses.length} ta xarajat yozuvi</p>
+              </div>
+              <span class="text-xs font-extrabold text-rose-700 bg-rose-100 px-2.5 py-1 rounded-full">
+                -${formatSom(totalSectionExpenses)}
+              </span>
+            </div>
+
+            ${renderDirectorSectionFilterBar('expenses', { showAgent: true })}
+
+            ${filteredSectionExpenses.length === 0 ? `
+              <p class="text-xs text-slate-400 text-center py-6">Ushbu muddatda harajatlar topilmadi.</p>
+            ` : `
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                ${filteredSectionExpenses.map((exp) => `
+                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">
+                          ${escapeHtml(exp.category)}
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-800 truncate">${escapeHtml(exp.userName)}</span>
+                      </div>
+                      <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                        ${escapeHtml(exp.date)}${exp.note ? ` • ${escapeHtml(exp.note)}` : ''}
+                      </p>
+                    </div>
+                    <span class="text-xs font-extrabold text-rose-700 shrink-0">-${formatSom(exp.amount)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        </div>
+
+        <section class="material-card p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">📦 Ombor qoldiqlari monitoringi</h3>
+              <p class="text-[11px] text-slate-500">
+                Jami: <strong>${totalStockUnits} ta</strong> • Sotuv qiymati: <strong>${formatSom(totalStockSellValue)}</strong> • Kam qolganlar: <strong class="text-amber-700">${lowStockProducts.length} xil</strong>
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                value="${escapeHtml(sf.stock.search)}"
+                oninput="updateDirectorSectionFilter('stock', 'search', this.value)"
+                placeholder="Mahsulot qidirish..."
+                class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold w-40 sm:w-48"
+              />
+              <select
+                onchange="updateDirectorSectionFilter('stock', 'level', this.value)"
+                class="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold"
+              >
+                <option value="" ${sf.stock.level === '' ? 'selected' : ''}>Barchasi</option>
+                <option value="low" ${sf.stock.level === 'low' ? 'selected' : ''}>Kam (≤15)</option>
+                <option value="out" ${sf.stock.level === 'out' ? 'selected' : ''}>Tugagan (0)</option>
+              </select>
+            </div>
+          </div>
+
+          ${renderDirectorSectionFilterBar('stock', { showAgent: false })}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1">
+            ${filteredStockProducts.map((p) => {
+              const stock = Number(p.stock) || 0;
+              const soldQty = soldInStockPeriod[p.id] || 0;
+              const badgeCls = stock === 0
+                ? 'bg-rose-100 text-rose-800 border-rose-200'
+                : stock <= 15
+                ? 'bg-amber-100 text-amber-800 border-amber-200'
+                : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+              return `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                    <p class="text-[11px] text-slate-500 mt-0.5">
+                      Tan: ${formatSom(p.costPrice)} • Sotuv: <strong>${formatSom(p.sellPrice)}</strong>
+                    </p>
+                    <p class="text-[10px] font-semibold text-teal-700 mt-0.5">
+                      Tanlangan muddatda sotilgan: ${soldQty} ta
+                    </p>
+                  </div>
+                  <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl border shrink-0 ${badgeCls}">
+                    ${stock} ta
+                  </span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      `;
+    }
+
+    function renderDirectorSettingsTab() {
+      return `
+        <div class="max-w-2xl mx-auto space-y-3.5">
+          <section class="material-card p-4 space-y-1">
+            <h2 class="text-sm font-bold text-slate-900">Sozlamalar va Ma'lumotlar</h2>
+            <p class="text-[11px] text-slate-500">PWA o'rnatish, bulutli sinxronlash va zaxira nusxa</p>
+          </section>
+
+          <section class="material-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">📱 Telefonga ilova (PWA) shaklida o'rnatish</h3>
+                <p class="text-[11px] text-slate-500">Bosh ekranga alohida ilova ikonkasi va to'liq ekran rejimida o'rnatish</p>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                PWA Ready
+              </span>
+            </div>
+            <button
+              type="button"
+              onclick="triggerPwaInstall()"
+              class="w-full py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition"
+            >
+              📲 Ilovani telefonga o'rnatish
+            </button>
+          </section>
+
+          <section class="material-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">☁️ Umumiy baza (Supabase Live Sync)</h3>
+                <p class="text-[11px] text-slate-500">2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo</p>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                hasCloudConfig() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+              }">
+                ${hasCloudConfig() ? 'Ulangan' : 'Ulanmagan'}
+              </span>
+            </div>
+
+            <form onsubmit="saveCloudConfig(event)" class="space-y-2.5">
+              <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+                <input
+                  id="cloud-enabled-input"
+                  type="checkbox"
+                  ${state.cloud && state.cloud.enabled ? 'checked' : ''}
+                  class="w-4 h-4 rounded accent-teal-700"
+                />
+                <span>Umumiy bulutli bazani faollashtirish</span>
+              </label>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+                <input
+                  id="cloud-url-input"
+                  type="url"
+                  value="${escapeHtml((state.cloud && state.cloud.url) || '')}"
+                  placeholder="https://xxxx.supabase.co"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+                />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Anon Key (Publishable)</label>
+                <input
+                  id="cloud-key-input"
+                  type="text"
+                  value="${escapeHtml((state.cloud && state.cloud.anonKey) || '')}"
+                  placeholder="eyJhbGciOi..."
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono"
+                />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Umumiy ish maydoni kodi (Workspace ID)</label>
+                <input
+                  id="cloud-ws-input"
+                  type="text"
+                  value="${escapeHtml((state.cloud && state.cloud.workspaceId) || 'savdo_ombor_main')}"
+                  placeholder="savdo_ombor_main"
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+                />
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button
+                  type="submit"
+                  class="py-2.5 px-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
+                >
+                  💾 Saqlash
+                </button>
+                <button
+                  type="button"
+                  onclick="pushStateToCloud(true)"
+                  class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+                >
+                  ⬆️ Yuborish
+                </button>
+                <button
+                  type="button"
+                  onclick="pullStateFromCloud(true)"
+                  class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
+                >
+                  ⬇️ Tortish
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section class="material-card p-4 space-y-2.5">
+            <h3 class="text-sm font-bold text-slate-900">💾 Zaxira nusxa (Offline localStorage)</h3>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onclick="exportBackupJson()"
+                class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                ⬇️ JSON zaxira
+              </button>
+              <button
+                type="button"
+                onclick="exportSalesCsv()"
+                class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
+              >
+                📄 CSV hisobot
+              </button>
+            </div>
+            <label class="block w-full text-center py-2.5 px-3 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+              ⬆️ JSON fayldan tiklash
+              <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
+          </section>
+        </div>
+      `;
+    }
+
+    // =========================================================================
     // 3. SECTION 1: SOTUV
     // =========================================================================
     function renderSalesTab() {
       const f = state.filters.sales;
-      const isAdmin = true;
-      const activeFiltersCount = [f.date, f.payment, f.agent, f.shop].filter(Boolean).length;
+      const isAdmin = state.currentRole === 'ADMIN';
+      const activeFiltersCount = [f.period && f.period !== 'daily' ? f.period : '', f.payment, f.agent, f.shop].filter(Boolean).length;
 
       const filteredOrders = state.orders.filter((o) => {
-        if (f.date && o.date !== f.date) return false;
+        if (!isAdmin && o.role !== state.currentRole) return false;
+        if (!matchesTabPeriodFilter(o.date, f, false)) return false;
         if (f.payment && o.paymentType !== f.payment) return false;
         if (f.agent && o.role !== f.agent) return false;
         if (f.shop && o.shopName !== f.shop) return false;
@@ -866,7 +1731,8 @@
       });
 
       const filteredExpenses = state.expenses.filter((e) => {
-        if (f.date && e.date !== f.date) return false;
+        if (!isAdmin && e.role !== state.currentRole) return false;
+        if (!matchesTabPeriodFilter(e.date, f, false)) return false;
         if (f.agent && e.role !== f.agent) return false;
         return true;
       });
@@ -881,28 +1747,29 @@
         byPayment[o.paymentType] = (byPayment[o.paymentType] || 0) + o.totalAmount;
       });
 
+      const periodLabelMap = {
+        daily: `Kunlik (${f.date || getTodayStr()})`,
+        weekly: `Haftalik (${getDateOffsetStr(6)} — ${getTodayStr()})`,
+        monthly: `Oylik (${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01 — ${getTodayStr()})`,
+        yearly: `Yillik (${new Date().getFullYear()}-01-01 — ${getTodayStr()})`,
+        custom: `Muddat (${f.startDate || ''} — ${f.endDate || ''})`
+      };
+      const currentPeriodText = periodLabelMap[f.period || 'daily'] || `Kunlik (${f.date || getTodayStr()})`;
+
       return `
         <section class="material-card p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-slate-900">Sotuvlar va Foyda</h2>
-              <p class="text-[11px] text-slate-500">${f.date ? `Sana: ${escapeHtml(f.date)}` : 'Barcha sanalar bo\'yicha'}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(currentPeriodText)}</p>
             </div>
             ${renderFilterToggleButton('sales', activeFiltersCount)}
           </div>
 
           ${f.open ? `
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              ${renderPeriodSelectorBlock('sales', { includeAll: false })}
               <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
-                  <input
-                    type="date"
-                    value="${escapeHtml(f.date)}"
-                    onchange="updateSectionFilter('sales', 'date', this.value)"
-                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold"
-                  />
-                </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">To'lov turi</label>
                   <select
@@ -928,7 +1795,7 @@
                     </select>
                   </div>
                 ` : ''}
-                <div>
+                <div class="${isAdmin ? 'col-span-2' : ''}">
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon</label>
                   <select
                     onchange="updateSectionFilter('sales', 'shop', this.value)"
@@ -944,7 +1811,7 @@
               <div class="flex justify-end">
                 <button
                   type="button"
-                  onclick="resetSectionFilter('sales', { date: '', payment: '', agent: '', shop: '' })"
+                  onclick="resetSectionFilter('sales', { period: 'daily', date: getTodayStr(), startDate: getTodayStr(), endDate: getTodayStr(), payment: '', agent: '', shop: '' })"
                   class="text-xs font-bold text-rose-600 hover:underline"
                 >
                   Filtrni tozalash
@@ -1253,8 +2120,102 @@
     // =========================================================================
     // 4. SECTION 2: BUYURTMA (SEARCHABLE SHOP DROP LIST FOR AGENT & ADMIN)
     // =========================================================================
+    function getProductImageUrl(prod) {
+      if (!prod) return '';
+      if (prod.imageData) return prod.imageData;
+      if (state.draftOrder && state.draftOrder.productImages && state.draftOrder.productImages[prod.id]) {
+        return state.draftOrder.productImages[prod.id];
+      }
+      const colors = ['#0f766e', '#0369a1', '#b45309', '#be123c', '#4338ca', '#15803d'];
+      let hash = 0;
+      const key = String(prod.id || prod.name || 'p');
+      for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash) + key.charCodeAt(i);
+      const bg = colors[Math.abs(hash) % colors.length];
+      const initials = String(prod.name || 'M')
+        .replace(/[^A-Za-zА-Яа-яO'o'G'g'0-9\s]/g, '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((w) => w[0] || '')
+        .join('')
+        .toUpperCase() || 'MH';
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><rect width="120" height="120" rx="22" fill="${bg}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="34" font-weight="800">${initials}</text></svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function getScoredProducts(query, availableProducts) {
+      const q = normalizeUzText(query || '');
+      if (!q) return availableProducts;
+      return availableProducts
+        .map((p) => {
+          const nameNorm = normalizeUzText(p.name);
+          let score = 0;
+          if (nameNorm === q) score = 1000;
+          else if (nameNorm.startsWith(q)) score = 800;
+          else if (nameNorm.split(/\s+/).some((w) => w.startsWith(q))) score = 650;
+          else if (nameNorm.includes(q)) score = 500;
+          else {
+            let qIdx = 0;
+            let consec = 0;
+            let maxConsec = 0;
+            for (let i = 0; i < nameNorm.length && qIdx < q.length; i++) {
+              if (nameNorm[i] === q[qIdx]) {
+                qIdx++;
+                consec++;
+                if (consec > maxConsec) maxConsec = consec;
+              } else {
+                consec = 0;
+              }
+            }
+            if (qIdx === q.length) score = 150 + maxConsec * 20;
+          }
+          return { p, score };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))
+        .map((x) => x.p);
+    }
+
+    function renderOrderProductCardsHtml(list, selectedId, query = '') {
+      const q = normalizeUzText(query || '');
+      if (!list || list.length === 0) {
+        return `<p class="col-span-2 text-xs text-slate-400 text-center py-3">Mos mahsulot topilmadi.</p>`;
+      }
+      return list.map((p, idx) => {
+        const reservedInCart = getCartQtyForProduct(p.id);
+        const remaining = Math.max(0, (Number(p.stock) || 0) - reservedInCart);
+        const isSelected = selectedId && selectedId === p.id;
+        const isTopSuggestion = Boolean(q) && idx < 3;
+        return `
+          <button
+            type="button"
+            onclick="onSelectOrderProduct('${p.id}')"
+            class="text-left p-2 rounded-2xl border transition flex items-center gap-2 ${
+              isSelected
+                ? 'border-teal-700 bg-teal-50/90 ring-1 ring-teal-700'
+                : isTopSuggestion
+                ? 'border-emerald-300 bg-emerald-50/40 hover:border-teal-400'
+                : 'border-slate-200 bg-white hover:border-slate-300'
+            }"
+          >
+            <img src="${getProductImageUrl(p)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-slate-200" />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1">
+                <p class="text-[11px] font-extrabold text-slate-900 line-clamp-2 leading-tight">${escapeHtml(p.name)}</p>
+              </div>
+              <p class="text-[10px] font-bold mt-0.5 ${remaining > 0 ? 'text-emerald-700' : 'text-rose-600'}">
+                Qoldiq: ${remaining} ta
+              </p>
+              <p class="text-[10px] font-semibold text-slate-600 truncate">${formatSom(p.sellPrice)}</p>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
     function renderOrderTab() {
       const draft = state.draftOrder;
+      const isAgentRole = state.currentRole === 'AGENT_1' || state.currentRole === 'AGENT_2';
       const availableProducts = state.products.filter((p) => (Number(p.stock) || 0) > 0);
       let selectedProd = availableProducts.find((p) => p.id === draft.selectedProductId) || availableProducts[0] || null;
       if (selectedProd && draft.selectedProductId !== selectedProd.id) {
@@ -1287,6 +2248,8 @@
       });
 
       const matchedShops = getMatchingShops(draft.shopName || '');
+      const scoredProducts = getScoredProducts(draft.productSearch || '', availableProducts);
+      const suggestionsList = normalizeUzText(draft.productSearch || '') ? scoredProducts.slice(0, 5) : [];
 
       return `
         <section class="material-card p-4 space-y-3.5">
@@ -1424,45 +2387,61 @@
             <h3 class="text-sm font-bold text-slate-900">Mahsulot qo'shish</h3>
             <span class="text-xs text-slate-500">${availableProducts.length} xil mahsulot omborda mavjud</span>
           </div>
+
           ${availableProducts.length === 0 ? `
             <div class="text-center py-5 px-3 rounded-2xl bg-rose-50/70 border border-rose-200/80">
               <p class="text-xs font-bold text-rose-700">Hozirda omborda sotish uchun mahsulot qolmagan (0 ta).</p>
               <p class="text-[11px] text-slate-500 mt-0.5">Omborga kirim qilinganda mahsulotlar shu yerda avtomatik ko'rinadi.</p>
             </div>
-          ` : ''}
-
-          ${availableProducts.length > 0 && state.currentRole !== 'ADMIN' ? (() => {
-            const qNorm = normalizeUzText(draft.productSearch || '');
-            const filteredGridProds = availableProducts.filter((p) => {
-              if (!qNorm) return true;
-              return normalizeUzText(p.name).includes(qNorm);
-            });
-            return `
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <label for="order-product-search-input" class="block text-xs font-semibold text-slate-600">Mahsulotni nomini yozib qidiring yoki tanlang</label>
-                  <button
-                    type="button"
-                    id="order-product-search-clear-btn"
-                    onclick="clearProductSearchFilter()"
-                    class="${draft.productSearch ? '' : 'hidden '}text-[11px] font-bold text-rose-600 hover:underline"
-                  >Tozalash</button>
-                </div>
-                <input
-                  id="order-product-search-input"
-                  type="text"
-                  autocomplete="off"
-                  value="${escapeHtml(draft.productSearch || '')}"
-                  oninput="onOrderProductSearchInput(this.value)"
-                  placeholder="Mahsulot nomini yozib tez toping..."
-                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                <div id="order-product-cards-grid" class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-0.5">
-                  ${renderOrderProductCardsHtml(filteredGridProds, selectedProd ? selectedProd.id : '')}
+          ` : isAgentRole ? `
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="order-product-search-input" class="block text-xs font-semibold text-slate-600">Mahsulotni qidirish yoki tanlash</label>
+                <button
+                  type="button"
+                  id="order-product-search-clear-btn"
+                  onclick="clearProductSearchFilter()"
+                  class="${draft.productSearch ? '' : 'hidden '}text-[11px] font-bold text-rose-600 hover:underline"
+                >Tozalash</button>
+              </div>
+              <input
+                id="order-product-search-input"
+                type="text"
+                autocomplete="off"
+                value="${escapeHtml(draft.productSearch || '')}"
+                oninput="onOrderProductSearchInput(this.value)"
+                placeholder="Mahsulot harflarini kiriting (masalan: qurut, yog', blok)..."
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+              <div id="order-product-suggestions-box" class="${suggestionsList.length > 0 ? '' : 'hidden '}rounded-xl border border-teal-200/90 bg-teal-50/40 p-2 space-y-1">
+                <p class="text-[10px] font-bold uppercase text-teal-800 px-1">Eng yaqin takliflar:</p>
+                <div id="order-product-suggestions-list" class="flex flex-wrap gap-1.5">
+                  ${suggestionsList.map((sp) => {
+                    const rem = Math.max(0, (Number(sp.stock) || 0) - getCartQtyForProduct(sp.id));
+                    const isSel = selectedProd && selectedProd.id === sp.id;
+                    return `
+                      <button
+                        type="button"
+                        onclick="pickSuggestedProduct('${sp.id}')"
+                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1.5 ${
+                          isSel
+                            ? 'bg-teal-700 text-white border-teal-700'
+                            : 'bg-white text-slate-800 border-slate-200 hover:border-teal-500'
+                        }"
+                      >
+                        <img src="${getProductImageUrl(sp)}" alt="${escapeHtml(sp.name)}" class="w-4 h-4 rounded object-cover shrink-0" />
+                        <span>${escapeHtml(sp.name)}</span>
+                        <span class="text-[10px] opacity-80">(${rem})</span>
+                      </button>
+                    `;
+                  }).join('')}
                 </div>
               </div>
-            `;
-          })() : availableProducts.length > 0 ? `
+              <div id="order-product-cards-grid" class="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-0.5">
+                ${renderOrderProductCardsHtml(scoredProducts, selectedProd ? selectedProd.id : '', draft.productSearch || '')}
+              </div>
+            </div>
+          ` : `
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Mahsulotni tanlang</label>
               <select
@@ -1480,20 +2459,17 @@
                 }).join('')}
               </select>
             </div>
-          ` : ''}
+          `}
 
           ${selectedProd ? (() => {
             const reservedInCart = getCartQtyForProduct(selectedProd.id);
             const remaining = Math.max(0, selectedProd.stock - reservedInCart);
-            const activeProdImg = selectedProd.imageData || (draft.productImages && draft.productImages[selectedProd.id]) || '';
             return `
               <div class="bg-slate-50 rounded-2xl p-2.5 flex items-center justify-between gap-2 border border-slate-200/70">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  ${activeProdImg ? `
-                    <img src="${activeProdImg}" alt="${escapeHtml(selectedProd.name)}" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-slate-200" />
-                  ` : ''}
+                  <img src="${getProductImageUrl(selectedProd)}" alt="${escapeHtml(selectedProd.name)}" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200" />
                   <div class="min-w-0">
-                    <p class="text-[11px] font-bold text-slate-900 truncate">${escapeHtml(selectedProd.name)}</p>
+                    <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(selectedProd.name)}</p>
                     <p class="text-xs font-extrabold ${remaining > 10 ? 'text-emerald-700' : remaining > 0 ? 'text-amber-600' : 'text-rose-600'}">
                       ${remaining} ta <span class="font-normal text-slate-500">(Jami: ${selectedProd.stock})</span>
                     </p>
@@ -1571,34 +2547,40 @@
             </div>
           ` : `
             <div class="space-y-2">
-              ${draft.cart.map((item, idx) => `
-                <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(item.name)}</p>
-                    <p class="text-[11px] text-slate-500">
-                      ${item.qty} × ${formatSom(item.sellPrice)} = <strong class="text-slate-800">${formatSom(item.qty * item.sellPrice)}</strong>
-                    </p>
+              ${draft.cart.map((item, idx) => {
+                const pObj = state.products.find((p) => p.id === item.productId) || { id: item.productId, name: item.name };
+                return `
+                  <div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <img src="${getProductImageUrl(pObj)}" alt="${escapeHtml(item.name)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200" />
+                      <div class="min-w-0">
+                        <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(item.name)}</p>
+                        <p class="text-[11px] text-slate-500">
+                          ${item.qty} × ${formatSom(item.sellPrice)} = <strong class="text-slate-800">${formatSom(item.qty * item.sellPrice)}</strong>
+                        </p>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onclick="adjustCartItemQty(${idx}, -1)"
+                        class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
+                      >-</button>
+                      <span class="w-6 text-center text-xs font-bold">${item.qty}</span>
+                      <button
+                        type="button"
+                        onclick="adjustCartItemQty(${idx}, 1)"
+                        class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
+                      >+</button>
+                      <button
+                        type="button"
+                        onclick="removeCartItem(${idx})"
+                        class="ml-1 w-7 h-7 rounded-lg bg-rose-50 text-rose-600 font-bold"
+                      >×</button>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onclick="adjustCartItemQty(${idx}, -1)"
-                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
-                    >-</button>
-                    <span class="w-6 text-center text-xs font-bold">${item.qty}</span>
-                    <button
-                      type="button"
-                      onclick="adjustCartItemQty(${idx}, 1)"
-                      class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold text-slate-700"
-                    >+</button>
-                    <button
-                      type="button"
-                      onclick="removeCartItem(${idx})"
-                      class="ml-1 w-7 h-7 rounded-lg bg-rose-50 text-rose-600 font-bold"
-                    >×</button>
-                  </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
 
             <div class="border-t border-slate-100 pt-3 space-y-1.5">
@@ -1881,75 +2863,76 @@
       }
     }
 
-    function renderOrderProductCardsHtml(list, selectedId) {
-      const draft = state.draftOrder;
-      if (!list || list.length === 0) {
-        return `<p class="col-span-2 text-xs text-slate-400 text-center py-3">Mahsulot topilmadi.</p>`;
-      }
-      return list.map((p) => {
-        const reservedInCart = getCartQtyForProduct(p.id);
-        const remaining = Math.max(0, p.stock - reservedInCart);
-        const isSelected = selectedId && selectedId === p.id;
-        const prodImg = p.imageData || (draft.productImages && draft.productImages[p.id]) || '';
-        return `
-          <button
-            type="button"
-            onclick="onSelectOrderProduct('${p.id}')"
-            class="text-left p-2 rounded-2xl border transition flex items-center gap-2 ${
-              isSelected
-                ? 'border-teal-700 bg-teal-50/90 ring-1 ring-teal-700'
-                : 'border-slate-200 bg-white hover:border-slate-300'
-            }"
-          >
-            ${prodImg ? `
-              <img src="${prodImg}" alt="${escapeHtml(p.name)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200" />
-            ` : `
-              <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center text-sm font-bold shrink-0">📦</div>
-            `}
-            <div class="min-w-0 flex-1">
-              <p class="text-[11px] font-extrabold text-slate-900 line-clamp-2 leading-tight">${escapeHtml(p.name)}</p>
-              <p class="text-[10px] font-bold mt-0.5 ${remaining > 0 ? 'text-emerald-700' : 'text-rose-600'}">
-                Qoldiq: ${remaining}
-              </p>
-              <p class="text-[10px] font-semibold text-slate-600 truncate">${formatSom(p.sellPrice)}</p>
-            </div>
-          </button>
-        `;
-      }).join('');
-    }
-
     function onOrderProductSearchInput(val) {
       state.draftOrder.productSearch = val;
-      saveState(state);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+
       const clearBtn = document.getElementById('order-product-search-clear-btn');
       if (clearBtn) {
         clearBtn.classList.toggle('hidden', !val);
       }
+
+      const availableProducts = state.products.filter((p) => (Number(p.stock) || 0) > 0);
+      const scoredProducts = getScoredProducts(val || '', availableProducts);
+      const selectedId = state.draftOrder.selectedProductId || '';
+
+      const sugBox = document.getElementById('order-product-suggestions-box');
+      const sugListEl = document.getElementById('order-product-suggestions-list');
+      const suggestionsList = normalizeUzText(val || '') ? scoredProducts.slice(0, 5) : [];
+      if (sugBox && sugListEl) {
+        if (suggestionsList.length > 0) {
+          sugBox.classList.remove('hidden');
+          sugListEl.innerHTML = suggestionsList.map((sp) => {
+            const rem = Math.max(0, (Number(sp.stock) || 0) - getCartQtyForProduct(sp.id));
+            const isSel = selectedId && selectedId === sp.id;
+            return `
+              <button
+                type="button"
+                onclick="pickSuggestedProduct('${sp.id}')"
+                class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition flex items-center gap-1.5 ${
+                  isSel
+                    ? 'bg-teal-700 text-white border-teal-700'
+                    : 'bg-white text-slate-800 border-slate-200 hover:border-teal-500'
+                }"
+              >
+                <img src="${getProductImageUrl(sp)}" alt="${escapeHtml(sp.name)}" class="w-4 h-4 rounded object-cover shrink-0" />
+                <span>${escapeHtml(sp.name)}</span>
+                <span class="text-[10px] opacity-80">(${rem})</span>
+              </button>
+            `;
+          }).join('');
+        } else {
+          sugBox.classList.add('hidden');
+          sugListEl.innerHTML = '';
+        }
+      }
+
       const grid = document.getElementById('order-product-cards-grid');
       if (grid) {
-        const availableProducts = state.products.filter((p) => (Number(p.stock) || 0) > 0);
-        const qNorm = normalizeUzText(val || '');
-        const filteredGridProds = availableProducts.filter((p) => {
-          if (!qNorm) return true;
-          return normalizeUzText(p.name).includes(qNorm);
-        });
-        grid.innerHTML = renderOrderProductCardsHtml(filteredGridProds, state.draftOrder.selectedProductId || '');
-        return;
+        grid.innerHTML = renderOrderProductCardsHtml(scoredProducts, selectedId, val || '');
       }
+    }
+
+    function pickSuggestedProduct(productId) {
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      state.draftOrder.selectedProductId = productId;
+      state.draftOrder.qty = 1;
+      state.draftOrder.customSellPrice = Math.max(prod.costPrice || 0, prod.sellPrice || 0);
+      saveState(state);
       renderContent();
     }
 
     function clearProductSearchFilter() {
       state.draftOrder.productSearch = '';
       saveState(state);
-      const inp = document.getElementById('order-product-search-input');
-      if (inp) {
-        inp.value = '';
-        onOrderProductSearchInput('');
-        inp.focus();
-      } else {
-        renderContent();
-      }
+      renderContent();
+      setTimeout(() => {
+        const inp = document.getElementById('order-product-search-input');
+        if (inp) inp.focus();
+      }, 0);
     }
 
     function onSelectOrderProduct(productId) {
@@ -2228,17 +3211,20 @@
 
             return `
               <div class="material-card p-3.5 flex items-center justify-between gap-2.5">
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    <p class="text-xs font-bold text-slate-900">${escapeHtml(p.name)}</p>
-                    <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badgeClass}">
-                      ${p.stock} ta
-                    </span>
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <img src="${getProductImageUrl(p)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover shrink-0 border border-slate-200" />
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <p class="text-xs font-bold text-slate-900">${escapeHtml(p.name)}</p>
+                      <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badgeClass}">
+                        ${p.stock} ta
+                      </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1">
+                      Sotuv: <strong class="text-slate-800">${formatSom(p.sellPrice)}</strong>
+                      ${state.currentRole === 'ADMIN' ? ` • Tan narx: ${formatSom(p.costPrice)}` : ''}
+                    </p>
                   </div>
-                  <p class="text-[11px] text-slate-500 mt-1">
-                    Sotuv: <strong class="text-slate-800">${formatSom(p.sellPrice)}</strong>
-                    ${state.currentRole === 'ADMIN' ? ` • Tan narx: ${formatSom(p.costPrice)}` : ''}
-                  </p>
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0">
@@ -2349,14 +3335,15 @@
     function renderDebtsTab() {
       const f = state.filters.debts;
       const isAdmin = state.currentRole === 'ADMIN';
-      const activeFiltersCount = [f.date, f.shop, f.agent, f.status !== 'active' ? f.status : ''].filter(Boolean).length;
+      const activeFiltersCount = [f.period && f.period !== 'all' ? f.period : '', f.shop, f.agent, f.status !== 'active' ? f.status : ''].filter(Boolean).length;
+      const shopQueryNorm = normalizeUzText(f.shop || '');
 
       const allDebtOrders = state.orders.filter((o) => {
         if (!isAdmin && o.role !== state.currentRole) return false;
         const hadDebt = o.paymentType === 'Qarz' || (o.debtPayments && o.debtPayments.length > 0);
         if (!hadDebt) return false;
-        if (f.date && o.date !== f.date) return false;
-        if (f.shop && o.shopName !== f.shop) return false;
+        if (!matchesTabPeriodFilter(o.date, f, true)) return false;
+        if (shopQueryNorm && !normalizeUzText(o.shopName).includes(shopQueryNorm)) return false;
         if (f.agent && o.role !== f.agent) return false;
         if (f.status === 'active' && o.debtRemaining <= 0) return false;
         if (f.status === 'closed' && o.debtRemaining > 0) return false;
@@ -2393,14 +3380,16 @@
           </div>
 
           ${f.open ? `
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              ${renderPeriodSelectorBlock('debts', { includeAll: true })}
               <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon nomi bo'yicha qidiruv</label>
                   <input
-                    type="date"
-                    value="${escapeHtml(f.date)}"
-                    onchange="updateSectionFilter('debts', 'date', this.value)"
+                    type="text"
+                    value="${escapeHtml(f.shop)}"
+                    oninput="updateSectionFilter('debts', 'shop', this.value)"
+                    placeholder="Do'kon nomini yozing..."
                     class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
                   />
                 </div>
@@ -2415,20 +3404,8 @@
                     <option value="all" ${f.status === 'all' ? 'selected' : ''}>Barchasi</option>
                   </select>
                 </div>
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Do'kon</label>
-                  <select
-                    onchange="updateSectionFilter('debts', 'shop', this.value)"
-                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                  >
-                    <option value="">Barcha do'konlar</option>
-                    ${state.shops.map((s) => `
-                      <option value="${escapeHtml(s.name)}" ${f.shop === s.name ? 'selected' : ''}>${escapeHtml(s.name)}</option>
-                    `).join('')}
-                  </select>
-                </div>
                 ${isAdmin ? `
-                  <div>
+                  <div class="col-span-2">
                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Agent</label>
                     <select
                       onchange="updateSectionFilter('debts', 'agent', this.value)"
@@ -2444,7 +3421,7 @@
               <div class="flex justify-end">
                 <button
                   type="button"
-                  onclick="resetSectionFilter('debts', { date: '', shop: '', agent: '', status: 'active' })"
+                  onclick="resetSectionFilter('debts', { period: 'all', date: '', startDate: '', endDate: '', shop: '', agent: '', status: 'active' })"
                   class="text-xs font-bold text-rose-600 hover:underline"
                 >
                   Tozalash
@@ -2623,11 +3600,11 @@
       const today = getTodayStr();
       const f = state.filters.expense;
       const isAdmin = state.currentRole === 'ADMIN';
-      const activeFiltersCount = [f.date, f.category, f.agent].filter(Boolean).length;
+      const activeFiltersCount = [f.period && f.period !== 'daily' ? f.period : '', f.category, f.agent].filter(Boolean).length;
 
       const visibleExpenses = state.expenses.filter((exp) => {
         if (!isAdmin && exp.role !== state.currentRole) return false;
-        if (f.date && exp.date !== f.date) return false;
+        if (!matchesTabPeriodFilter(exp.date, f, false)) return false;
         if (f.category && exp.category !== f.category) return false;
         if (f.agent && exp.role !== f.agent) return false;
         return true;
@@ -2709,17 +3686,9 @@
           </div>
 
           ${f.open ? `
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+              ${renderPeriodSelectorBlock('expense', { includeAll: false })}
               <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sana</label>
-                  <input
-                    type="date"
-                    value="${escapeHtml(f.date)}"
-                    onchange="updateSectionFilter('expense', 'date', this.value)"
-                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
-                  />
-                </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kategoriya</label>
                   <select
@@ -2733,7 +3702,7 @@
                   </select>
                 </div>
                 ${isAdmin ? `
-                  <div class="col-span-2">
+                  <div>
                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">Xodim</label>
                     <select
                       onchange="updateSectionFilter('expense', 'agent', this.value)"
@@ -2750,7 +3719,7 @@
               <div class="flex justify-end">
                 <button
                   type="button"
-                  onclick="resetSectionFilter('expense', { date: '', category: '', agent: '' })"
+                  onclick="resetSectionFilter('expense', { period: 'daily', date: getTodayStr(), startDate: getTodayStr(), endDate: getTodayStr(), category: '', agent: '' })"
                   class="text-xs font-bold text-rose-600 hover:underline"
                 >
                   Tozalash
@@ -2839,6 +3808,9 @@
     // 8. SECTION 6: SOZLAMALAR
     // =========================================================================
     function renderSettingsTab() {
+      if (state.currentRole === 'DIRECTOR') {
+        return renderDirectorSettingsTab();
+      }
       const f = state.filters.settings;
       const isAdmin = state.currentRole === 'ADMIN';
       const activeFiltersCount = [f.shopSearch, f.prodSearch, f.prodStockFilter].filter(Boolean).length;
@@ -2985,10 +3957,10 @@
           </div>
         </section>
 
-        <section class="material-card p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">📦 Mahsulotlar (${filteredProducts.length} ta)</h3>
-            ${isAdmin ? `
+        ${isAdmin ? `
+          <section class="material-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">📦 Mahsulotlar (${filteredProducts.length} ta)</h3>
               <button
                 type="button"
                 onclick="openAddProductModal()"
@@ -2996,28 +3968,20 @@
               >
                 + Yangi mahsulot
               </button>
-            ` : ''}
-          </div>
+            </div>
 
-          <div class="space-y-2 max-h-72 overflow-y-auto">
-            ${filteredProducts.map((p) => {
-              const pImg = p.imageData || (state.draftOrder && state.draftOrder.productImages && state.draftOrder.productImages[p.id]) || '';
-              return `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  ${pImg ? `
-                    <img src="${pImg}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
-                  ` : `
-                    <div class="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-sm text-slate-400 shrink-0">📦</div>
-                  `}
-                  <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
-                    <p class="text-[11px] text-slate-500">
-                      ${isAdmin ? `Tan: ${formatSom(p.costPrice)} • ` : ''}Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
-                    </p>
+            <div class="space-y-2 max-h-72 overflow-y-auto">
+              ${filteredProducts.map((p) => `
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2.5">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <img src="${getProductImageUrl(p)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                      <p class="text-[11px] text-slate-500">
+                        Tan: ${formatSom(p.costPrice)} • Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
+                      </p>
+                    </div>
                   </div>
-                </div>
-                ${isAdmin ? `
                   <button
                     type="button"
                     onclick="openEditProductModal('${p.id}')"
@@ -3025,12 +3989,11 @@
                   >
                     ✏️ Tahrir
                   </button>
-                ` : ''}
-              </div>
-              `;
-            }).join('')}
-          </div>
-        </section>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        ` : ''}
 
         <section class="material-card p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -3231,8 +4194,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           canvas.height = h;
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-          callback(dataUrl);
+          callback(canvas.toDataURL('image/jpeg', 0.78));
         };
         img.src = e.target.result;
       };
@@ -3280,7 +4242,31 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       `;
     }
 
-    function bindModalImageInputs(galleryInputId, cameraInputId, onImageReady) {
+    function refreshModalPreviewUi(previewId, fallbackEmoji, clearFnName) {
+      const prevEl = document.getElementById(previewId);
+      if (!prevEl) return;
+      const parentDiv = prevEl.parentElement;
+      if (modalPendingImageData) {
+        prevEl.outerHTML = `<img id="${previewId}" src="${modalPendingImageData}" alt="Rasm" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />`;
+        if (parentDiv && parentDiv.parentElement && !parentDiv.parentElement.querySelector('button[data-clear-img]')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.setAttribute('data-clear-img', '1');
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold shrink-0';
+          btn.textContent = "O'chirish";
+          btn.onclick = () => window[clearFnName]();
+          parentDiv.parentElement.appendChild(btn);
+        }
+      } else {
+        prevEl.outerHTML = `<div id="${previewId}" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">${fallbackEmoji}</div>`;
+        if (parentDiv && parentDiv.parentElement) {
+          const btn = parentDiv.parentElement.querySelector('button[data-clear-img]');
+          if (btn) btn.remove();
+        }
+      }
+    }
+
+    function bindModalImageInputs(galleryInputId, cameraInputId, previewId, fallbackEmoji, clearFnName) {
       const gEl = document.getElementById(galleryInputId);
       const cEl = document.getElementById(cameraInputId);
       const handler = (ev) => {
@@ -3288,7 +4274,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         if (!file) return;
         compressImageFileToDataUrl(file, (dataUrl) => {
           modalPendingImageData = dataUrl;
-          onImageReady(dataUrl);
+          refreshModalPreviewUi(previewId, fallbackEmoji, clearFnName);
         });
       };
       if (gEl) gEl.addEventListener('change', handler);
@@ -3320,28 +4306,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           </form>
         `
       );
-      bindModalImageInputs('add-shop-img-gallery', 'add-shop-img-camera', () => {
-        const curName = document.getElementById('add-shop-name')?.value || '';
-        const curAddr = document.getElementById('add-shop-address')?.value || '';
-        const curPhone = document.getElementById('add-shop-phone')?.value || '';
-        openAddShopModal();
-        const savedImg = modalPendingImageData;
-        modalPendingImageData = savedImg;
-        if (document.getElementById('add-shop-name')) document.getElementById('add-shop-name').value = curName;
-        if (document.getElementById('add-shop-address')) document.getElementById('add-shop-address').value = curAddr;
-        if (document.getElementById('add-shop-phone')) document.getElementById('add-shop-phone').value = curPhone;
-      });
+      bindModalImageInputs('add-shop-img-gallery', 'add-shop-img-camera', 'add-shop-img-preview', '🏪', 'clearAddShopImage');
     }
 
     function clearAddShopImage() {
-      const curName = document.getElementById('add-shop-name')?.value || '';
-      const curAddr = document.getElementById('add-shop-address')?.value || '';
-      const curPhone = document.getElementById('add-shop-phone')?.value || '';
       modalPendingImageData = '';
-      openAddShopModal();
-      if (document.getElementById('add-shop-name')) document.getElementById('add-shop-name').value = curName;
-      if (document.getElementById('add-shop-address')) document.getElementById('add-shop-address').value = curAddr;
-      if (document.getElementById('add-shop-phone')) document.getElementById('add-shop-phone').value = curPhone;
+      refreshModalPreviewUi('add-shop-img-preview', '🏪', 'clearAddShopImage');
     }
 
     function submitAddShop(event) {
@@ -3358,9 +4328,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       }
 
       const newShop = { id: `shop_${Date.now()}`, name, address, phone };
-      if (imageData) {
-        newShop.imageData = imageData;
-      }
+      if (imageData) newShop.imageData = imageData;
       state.shops.push(newShop);
       state.draftOrder.shopName = name;
       modalPendingImageData = '';
@@ -3399,33 +4367,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           </form>
         `
       );
-      bindModalImageInputs('edit-shop-img-gallery', 'edit-shop-img-camera', (dataUrl) => {
-        const curName = document.getElementById('edit-shop-name')?.value || shop.name;
-        const curAddr = document.getElementById('edit-shop-address')?.value || '';
-        const curPhone = document.getElementById('edit-shop-phone')?.value || '';
-        openEditShopModal(shop.id);
-        modalPendingImageData = dataUrl;
-        if (document.getElementById('edit-shop-name')) document.getElementById('edit-shop-name').value = curName;
-        if (document.getElementById('edit-shop-address')) document.getElementById('edit-shop-address').value = curAddr;
-        if (document.getElementById('edit-shop-phone')) document.getElementById('edit-shop-phone').value = curPhone;
-      });
+      bindModalImageInputs('edit-shop-img-gallery', 'edit-shop-img-camera', 'edit-shop-img-preview', '🏪', 'clearEditShopImage');
     }
 
     function clearEditShopImage() {
-      const nameInput = document.getElementById('edit-shop-name');
-      const addrInput = document.getElementById('edit-shop-address');
-      const phoneInput = document.getElementById('edit-shop-phone');
-      const curName = nameInput ? nameInput.value : '';
-      const curAddr = addrInput ? addrInput.value : '';
-      const curPhone = phoneInput ? phoneInput.value : '';
       modalPendingImageData = '';
-      const prevEl = document.getElementById('edit-shop-img-preview');
-      if (prevEl) {
-        prevEl.outerHTML = `<div id="edit-shop-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">🏪</div>`;
-      }
-      if (nameInput) nameInput.value = curName;
-      if (addrInput) addrInput.value = curAddr;
-      if (phoneInput) phoneInput.value = curPhone;
+      refreshModalPreviewUi('edit-shop-img-preview', '🏪', 'clearEditShopImage');
     }
 
     function submitEditShop(event, shopId) {
@@ -3493,26 +4440,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           </form>
         `
       );
-      bindModalImageInputs('new-prod-img-gallery', 'new-prod-img-camera', (dataUrl) => {
-        const curName = document.getElementById('new-prod-name')?.value || '';
-        const curCost = document.getElementById('new-prod-cost')?.value || '';
-        const curSell = document.getElementById('new-prod-sell')?.value || '';
-        const curStock = document.getElementById('new-prod-stock')?.value || '50';
-        openAddProductModal();
-        modalPendingImageData = dataUrl;
-        if (document.getElementById('new-prod-name')) document.getElementById('new-prod-name').value = curName;
-        if (document.getElementById('new-prod-cost')) document.getElementById('new-prod-cost').value = curCost;
-        if (document.getElementById('new-prod-sell')) document.getElementById('new-prod-sell').value = curSell;
-        if (document.getElementById('new-prod-stock')) document.getElementById('new-prod-stock').value = curStock;
-      });
+      bindModalImageInputs('new-prod-img-gallery', 'new-prod-img-camera', 'new-prod-img-preview', '📦', 'clearAddProductImage');
     }
 
     function clearAddProductImage() {
       modalPendingImageData = '';
-      const prevEl = document.getElementById('new-prod-img-preview');
-      if (prevEl) {
-        prevEl.outerHTML = `<div id="new-prod-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">📦</div>`;
-      }
+      refreshModalPreviewUi('new-prod-img-preview', '📦', 'clearAddProductImage');
     }
 
     function submitAddProduct(event) {
@@ -3528,6 +4461,8 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const newProd = { id: newId, name, costPrice, sellPrice, stock };
       if (imageData) {
         newProd.imageData = imageData;
+        state.draftOrder.productImages = state.draftOrder.productImages || {};
+        state.draftOrder.productImages[newId] = imageData;
       }
       state.products.push(newProd);
       if (stock > 0) {
@@ -3582,26 +4517,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           </form>
         `
       );
-      bindModalImageInputs('edit-prod-img-gallery', 'edit-prod-img-camera', (dataUrl) => {
-        const curName = document.getElementById('edit-prod-name')?.value || prod.name;
-        const curCost = document.getElementById('edit-prod-cost')?.value ?? prod.costPrice;
-        const curSell = document.getElementById('edit-prod-sell')?.value ?? prod.sellPrice;
-        const curStock = document.getElementById('edit-prod-stock')?.value ?? prod.stock;
-        openEditProductModal(prod.id);
-        modalPendingImageData = dataUrl;
-        if (document.getElementById('edit-prod-name')) document.getElementById('edit-prod-name').value = curName;
-        if (document.getElementById('edit-prod-cost')) document.getElementById('edit-prod-cost').value = curCost;
-        if (document.getElementById('edit-prod-sell')) document.getElementById('edit-prod-sell').value = curSell;
-        if (document.getElementById('edit-prod-stock')) document.getElementById('edit-prod-stock').value = curStock;
-      });
+      bindModalImageInputs('edit-prod-img-gallery', 'edit-prod-img-camera', 'edit-prod-img-preview', '📦', 'clearEditProductImage');
     }
 
     function clearEditProductImage() {
       modalPendingImageData = '';
-      const prevEl = document.getElementById('edit-prod-img-preview');
-      if (prevEl) {
-        prevEl.outerHTML = `<div id="edit-prod-img-preview" class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0">📦</div>`;
-      }
+      refreshModalPreviewUi('edit-prod-img-preview', '📦', 'clearEditProductImage');
     }
 
     function submitEditProduct(event, productId) {
@@ -3619,16 +4540,13 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       prod.costPrice = newCost;
       prod.sellPrice = newSell;
       prod.stock = newStock;
-
       if (modalPendingImageData) {
         prod.imageData = modalPendingImageData;
         state.draftOrder.productImages = state.draftOrder.productImages || {};
         state.draftOrder.productImages[productId] = modalPendingImageData;
       } else {
         delete prod.imageData;
-        if (state.draftOrder.productImages) {
-          delete state.draftOrder.productImages[productId];
-        }
+        if (state.draftOrder.productImages) delete state.draftOrder.productImages[productId];
       }
       modalPendingImageData = '';
 
@@ -3739,6 +4657,12 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
     // 9. BOTTOM NAVIGATION & ROOT RENDERING
     // =========================================================================
     function getVisibleTabsForRole(role) {
+      if (role === 'DIRECTOR') {
+        return [
+          { id: 'dashboard', label: 'Dashboard', icon: '📊' },
+          { id: 'settings', label: 'Sozlamalar', icon: '⚙️' }
+        ];
+      }
       const allTabs = [
         { id: 'sales', label: 'Sotuv', icon: '📊' },
         { id: 'order', label: 'Buyurtma', icon: '🛒' },
@@ -3786,12 +4710,21 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
 
     function renderHeader() {
       const role = state.currentRole;
+      const shell = document.getElementById('app');
       const subtitle = document.getElementById('active-user-subtitle');
       const badgeText = document.getElementById('role-badge-text');
       const badgeDot = document.getElementById('role-badge-dot');
       const switchBtn = document.getElementById('role-switcher-btn');
 
-      if (role === 'ADMIN') {
+      if (shell) {
+        shell.classList.toggle('director-wide', role === 'DIRECTOR');
+      }
+
+      if (role === 'DIRECTOR') {
+        subtitle.textContent = 'Direktor • Yagona moliyaviy va savdo boshqaruv dashboardi';
+        badgeText.textContent = 'Direktor';
+        badgeDot.className = 'w-2 h-2 rounded-full bg-indigo-600';
+      } else if (role === 'ADMIN') {
         subtitle.textContent = 'ADMIN (Supervayzer) • Barcha hisobot va boshqaruv';
         badgeText.textContent = 'ADMIN';
         badgeDot.className = 'w-2 h-2 rounded-full bg-amber-500';
@@ -3811,6 +4744,9 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       if (!container) return;
 
       switch (state.activeTab) {
+        case 'dashboard':
+          container.innerHTML = state.currentRole === 'DIRECTOR' ? renderDirectorDashboardTab() : renderSalesTab();
+          break;
         case 'sales':
           container.innerHTML = renderSalesTab();
           break;
@@ -3830,7 +4766,7 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           container.innerHTML = renderSettingsTab();
           break;
         default:
-          container.innerHTML = renderSalesTab();
+          container.innerHTML = state.currentRole === 'DIRECTOR' ? renderDirectorDashboardTab() : renderSalesTab();
       }
     }
 
@@ -3946,33 +4882,40 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       }
     });
 
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      showToast('Savdo & Ombor ilovasi telefonga o\'rnatildi!');
+    });
+
     async function triggerPwaInstall() {
-      const isHttps = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
-      if (!isHttps) {
-        showToast('Ilova sifatida o\'rnatish uchun faylni HTTPS manzilga (masalan, GitHub Pages / Netlify) joylashtiring', 'info');
-        return;
-      }
       if (deferredInstallPrompt) {
         deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
+        const choiceResult = await deferredInstallPrompt.userChoice;
         deferredInstallPrompt = null;
-        if (choice && choice.outcome === 'accepted') {
-          showToast('Ilova telefonga o\'rnatildi!');
+        if (choiceResult && choiceResult.outcome === 'accepted') {
+          showToast('Ilova telefonga o\'rnatilmoqda...');
+        } else {
+          showToast('O\'rnatish bekor qilindi', 'info');
         }
-        renderContent();
         return;
       }
-      showToast('Brauzer menyusidan "Bosh ekranga qo\'shish" (Add to Home screen) ni tanlang', 'info');
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIos) {
+        showToast('iPhone/iPad: Safari pastidagi "Share" (Ulashish) tugmasini bosib, "Add to Home Screen" ni tanlang', 'info');
+      } else if (window.location.protocol === 'file:') {
+        showToast('Fayl lokal (file://) ochilgan. Brauzer menyusidan "Add to Home screen" (Bosh ekranga qo\'shish) ni bosing', 'info');
+      } else {
+        showToast('Brauzer menyusidan (⋮) "Add to Home screen" yoki "Install app" ni tanlang', 'info');
+      }
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      setupPwaRuntime();
-      renderAll();
-      if (hasCloudConfig()) {
-        connectCloudRealtime();
-        pullStateFromCloud(false);
-      }
-    });
+    setupPwaRuntime();
+    renderAll();
+    if (hasCloudConfig()) {
+      connectCloudRealtime();
+      pullStateFromCloud(false);
+    }
   </script>
 </body>
 </html>

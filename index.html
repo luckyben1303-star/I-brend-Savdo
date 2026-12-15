@@ -489,6 +489,7 @@
           enabled: false,
           botToken: '',
           chatId: '',
+          sendAsImage: true,
           lastSentAt: ''
         },
         filters: {
@@ -561,11 +562,284 @@
     }
 
     // =========================================================================
-    // 1A. TELEGRAM CHANNEL AUTO-RECEIPT SENDER (AGENT & ADMIN SUPERVAYZER)
+    // 1A. TELEGRAM CHANNEL RECEIPT IMAGE RENDERER & SENDER (AGENT & ADMIN)
     // =========================================================================
     function hasTelegramConfig() {
       const tg = state && state.telegram;
       return Boolean(tg && tg.enabled && String(tg.botToken || '').trim() && String(tg.chatId || '').trim());
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const words = String(text || '').split(/\s+/);
+      const lines = [];
+      let current = '';
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width <= maxWidth) {
+          current = test;
+        } else {
+          if (current) lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+      return lines.length ? lines : [''];
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function renderReceiptCanvasBlob(ord) {
+      return new Promise((resolve, reject) => {
+        try {
+          const shopObj = state.shops.find((s) => normalizeUzText(s.name) === normalizeUzText(ord.shopName));
+          const prevDebt = ord.previousDebtSnapshot !== undefined
+            ? Number(ord.previousDebtSnapshot) || 0
+            : getShopPreviousDebtTotal(ord.shopName, ord.id);
+          const currentOrderDebt = Math.max(0, Number(ord.debtRemaining) || 0);
+          const allShopActiveDebt = getShopPreviousDebtTotal(ord.shopName, null);
+
+          const scale = 2;
+          const W = 440;
+          const cardX = 14;
+          const cardW = W - 28;
+          const innerX = cardX + 18;
+          const innerW = cardW - 36;
+
+          const measureCanvas = document.createElement('canvas');
+          const mCtx = measureCanvas.getContext('2d');
+
+          const preparedItems = (ord.items || []).map((it, idx) => {
+            const totalStr = formatSom(it.qty * it.sellPrice);
+            mCtx.font = '700 13px Inter, Arial, sans-serif';
+            const priceW = mCtx.measureText(totalStr).width + 14;
+            const labelText = `${idx + 1}. ${it.name} (${it.qty} × ${formatSom(it.sellPrice)})`;
+            mCtx.font = '500 12.5px Inter, Arial, sans-serif';
+            const lines = wrapCanvasLines(mCtx, labelText, innerW - priceW);
+            return { lines, totalStr, height: Math.max(22, lines.length * 17 + 6) };
+          });
+
+          const itemsBlockHeight = preparedItems.reduce((acc, item) => acc + item.height, 0);
+          const shopInfoLines = 2 + (shopObj && shopObj.phone ? 1 : 0) + (shopObj && shopObj.address ? 1 : 0);
+          const shopBoxHeight = shopInfoLines * 22 + 16;
+
+          const H =
+            16 +
+            88 +
+            12 +
+            shopBoxHeight +
+            16 +
+            22 +
+            itemsBlockHeight +
+            14 +
+            (currentOrderDebt > 0 ? 116 : 94) +
+            46 +
+            34 +
+            20;
+
+          const canvas = document.createElement('canvas');
+          canvas.width = W * scale;
+          canvas.height = H * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.scale(scale, scale);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(0, 0, W, H);
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.14)';
+          ctx.shadowBlur = 14;
+          ctx.shadowOffsetY = 4;
+          drawRoundedRectPath(ctx, cardX, 14, cardW, H - 28, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.restore();
+
+          ctx.save();
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#cbd5e1';
+          drawRoundedRectPath(ctx, cardX + 3, 17, cardW - 6, H - 34, 18);
+          ctx.stroke();
+          ctx.restore();
+
+          let y = 38;
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#0f766e';
+          ctx.font = '800 10.5px Inter, Arial, sans-serif';
+          ctx.fillText('SAVDO & OMBOR • ELEKTRON CHEK', W / 2, y);
+
+          y += 22;
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '800 18px Inter, Arial, sans-serif';
+          ctx.fillText(`Chek #${ord.id}`, W / 2, y);
+
+          y += 18;
+          ctx.fillStyle = '#64748b';
+          ctx.font = '600 11.5px Inter, Arial, sans-serif';
+          ctx.fillText(`${ord.createdAt || ord.date} • ${ord.agentName}`, W / 2, y);
+
+          y += 14;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(innerX, y);
+          ctx.lineTo(innerX + innerW, y);
+          ctx.stroke();
+          ctx.restore();
+
+          y += 12;
+          drawRoundedRectPath(ctx, innerX, y, innerW, shopBoxHeight, 12);
+          ctx.fillStyle = '#f8fafc';
+          ctx.fill();
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          let sy = y + 20;
+          const drawRow = (label, value, valColor = '#0f172a', valFont = '700 12px Inter, Arial, sans-serif') => {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#64748b';
+            ctx.font = '500 12px Inter, Arial, sans-serif';
+            ctx.fillText(label, innerX + 12, sy);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = valColor;
+            ctx.font = valFont;
+            ctx.fillText(value, innerX + innerW - 12, sy);
+            sy += 22;
+          };
+
+          drawRow('Do\'kon:', ord.shopName, '#0f172a', '800 12.5px Inter, Arial, sans-serif');
+          if (shopObj && shopObj.phone) {
+            drawRow('Telefon:', shopObj.phone, '#334155', '600 12px Inter, Arial, sans-serif');
+          }
+          if (shopObj && shopObj.address) {
+            drawRow('Manzil:', shopObj.address, '#475569', '500 11.5px Inter, Arial, sans-serif');
+          }
+          drawRow('Sana / To\'lov turi:', `${ord.date} • ${ord.paymentType}`, '#115e59', '700 12px Inter, Arial, sans-serif');
+
+          y += shopBoxHeight + 18;
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '800 10px Inter, Arial, sans-serif';
+          ctx.fillText('XARID QILINGAN MAHSULOTLAR:', innerX, y);
+          y += 16;
+
+          preparedItems.forEach((item) => {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 12.5px Inter, Arial, sans-serif';
+            ctx.fillText(item.totalStr, innerX + innerW, y);
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#1e293b';
+            ctx.font = '500 12.5px Inter, Arial, sans-serif';
+            item.lines.forEach((line, lIdx) => {
+              ctx.fillText(line, innerX, y + lIdx * 17);
+            });
+            y += item.height;
+          });
+
+          y += 4;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.strokeStyle = '#e2e8f0';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(innerX, y);
+          ctx.lineTo(innerX + innerW, y);
+          ctx.stroke();
+          ctx.restore();
+
+          y += 20;
+          const drawSummaryRow = (label, value, labelColor, valColor, valFont = '700 12.5px Inter, Arial, sans-serif') => {
+            ctx.textAlign = 'left';
+            ctx.fillStyle = labelColor;
+            ctx.font = '600 12.5px Inter, Arial, sans-serif';
+            ctx.fillText(label, innerX, y);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = valColor;
+            ctx.font = valFont;
+            ctx.fillText(value, innerX + innerW, y);
+            y += 22;
+          };
+
+          drawSummaryRow('Joriy buyurtma summasi:', formatSom(ord.totalAmount), '#475569', '#0f172a', '800 14px Inter, Arial, sans-serif');
+          drawSummaryRow('To\'langan summa:', formatSom(ord.paidAmount || 0), '#64748b', '#047857', '700 12.5px Inter, Arial, sans-serif');
+          if (currentOrderDebt > 0) {
+            drawSummaryRow('Ushbu buyurtmadan qolgan qarz:', formatSom(currentOrderDebt), '#64748b', '#b45309', '700 12.5px Inter, Arial, sans-serif');
+          }
+
+          ctx.strokeStyle = '#f1f5f9';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(innerX, y - 8);
+          ctx.lineTo(innerX + innerW, y - 8);
+          ctx.stroke();
+
+          drawSummaryRow(
+            'Avvalgi qolib ketgan eski qarz:',
+            formatSom(prevDebt),
+            '#be123c',
+            prevDebt > 0 ? '#be123c' : '#475569',
+            '800 12.5px Inter, Arial, sans-serif'
+          );
+
+          y += 2;
+          drawRoundedRectPath(ctx, innerX, y, innerW, 38, 12);
+          ctx.fillStyle = '#fffbeb';
+          ctx.fill();
+          ctx.strokeStyle = '#fde68a';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#451a03';
+          ctx.font = '700 12.5px Inter, Arial, sans-serif';
+          ctx.fillText('Do\'konning jami umumiy qarzi:', innerX + 12, y + 23);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#be123c';
+          ctx.font = '800 14px Inter, Arial, sans-serif';
+          ctx.fillText(formatSom(allShopActiveDebt), innerX + innerW - 12, y + 23);
+
+          y += 56;
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '600 10.5px Inter, Arial, sans-serif';
+          ctx.fillText('Xaridingiz uchun rahmat! • Savdo & Ombor tizimi', W / 2, y);
+
+          canvas.toBlob((blob) => {
+            if (blob) resolve(blob);
+            else reject(new Error('Chek rasmini yaratib bo\'lmadi'));
+          }, 'image/png', 1.0);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    function buildTelegramReceiptCaption(ord) {
+      const allShopActiveDebt = getShopPreviousDebtTotal(ord.shopName, null);
+      const roleTag = ord.role === 'ADMIN' ? '🛡 Supervayzer' : '👤 Agent';
+      return [
+        `🧾 <b>Chek #${escapeHtml(ord.id)}</b> — <b>${escapeHtml(ord.shopName)}</b>`,
+        `${roleTag}: ${escapeHtml(ord.agentName)} | 💳 ${escapeHtml(ord.paymentType)}`,
+        `💰 Jami summa: <b>${formatSom(ord.totalAmount)}</b>`,
+        `🔴 Do'konning umumiy qarzi: <b>${formatSom(allShopActiveDebt)}</b>`
+      ].join('\n');
     }
 
     function buildTelegramReceiptMessage(ord) {
@@ -617,26 +891,45 @@
 
       const token = String(state.telegram.botToken || '').trim();
       const chatId = String(state.telegram.chatId || '').trim();
-      const text = buildTelegramReceiptMessage(ord);
+      const useImage = state.telegram.sendAsImage !== false;
 
       try {
-        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text,
-            parse_mode: 'HTML',
-            disable_web_page_preview: true
-          })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.ok) {
-          throw new Error(data.description || `HTTP ${res.status}`);
+        if (useImage) {
+          const pngBlob = await renderReceiptCanvasBlob(ord);
+          const formData = new FormData();
+          formData.append('chat_id', chatId);
+          formData.append('photo', pngBlob, `chek_${ord.id}.png`);
+          formData.append('caption', buildTelegramReceiptCaption(ord));
+          formData.append('parse_mode', 'HTML');
+
+          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
+            method: 'POST',
+            body: formData
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.description || `HTTP ${res.status}`);
+          }
+        } else {
+          const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: buildTelegramReceiptMessage(ord),
+              parse_mode: 'HTML',
+              disable_web_page_preview: true
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            throw new Error(data.description || `HTTP ${res.status}`);
+          }
         }
+
         state.telegram.lastSentAt = getNowTimeStr();
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-        showToast('Chek Telegram kanaliga yuborildi! 📨');
+        showToast(useImage ? 'Chek rasmi Telegram kanaliga yuborildi! 🖼📨' : 'Chek Telegram kanaliga yuborildi! 📨');
         return true;
       } catch (err) {
         showToast(`Telegramga yuborishda xatolik: ${err.message || 'Token yoki Kanal ID ni tekshiring'}`, 'error');
@@ -647,7 +940,25 @@
     function resendOrderReceiptToTelegram(orderId) {
       const ord = state.orders.find((o) => o.id === orderId);
       if (!ord) return;
+      showToast('Chek rasmi tayyorlanmoqda...', 'info');
       sendOrderReceiptToTelegram(ord, true);
+    }
+
+    async function downloadReceiptImage(orderId) {
+      const ord = state.orders.find((o) => o.id === orderId);
+      if (!ord) return;
+      try {
+        const blob = await renderReceiptCanvasBlob(ord);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `chek_${ord.id}_${ord.date}.png`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Chek rasmi (PNG) yuklab olindi!');
+      } catch (err) {
+        showToast('Chek rasmini yuklashda xatolik', 'error');
+      }
     }
 
     async function sendTestTelegramMessage() {
@@ -662,20 +973,37 @@
       }
 
       try {
-        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendMessage`, {
+        const sampleOrder = state.orders[0] || {
+          id: 'test_01',
+          date: getTodayStr(),
+          createdAt: getNowTimeStr(),
+          role: state.currentRole,
+          agentName: getRoleLabel(state.currentRole),
+          shopName: 'Test Do\'kon',
+          paymentType: 'Naqd',
+          items: [{ name: 'Qurut (karobka)', qty: 2, sellPrice: 150000 }],
+          totalAmount: 300000,
+          paidAmount: 300000,
+          debtRemaining: 0,
+          previousDebtSnapshot: 0
+        };
+
+        const pngBlob = await renderReceiptCanvasBlob(sampleOrder);
+        const formData = new FormData();
+        formData.append('chat_id', chatId);
+        formData.append('photo', pngBlob, 'test_chek.png');
+        formData.append('caption', `✅ <b>Savdo & Ombor</b> ilovasi Telegram kanaliga muvaffaqiyatli ulandi!\n📅 Vaqt: ${getNowTimeStr()}`);
+        formData.append('parse_mode', 'HTML');
+
+        const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: `✅ <b>Savdo & Ombor</b> ilovasi Telegram kanaliga muvaffaqiyatli ulandi!\n📅 Vaqt: ${getNowTimeStr()}`,
-            parse_mode: 'HTML'
-          })
+          body: formData
         });
         const data = await res.json();
         if (!res.ok || !data.ok) {
           throw new Error(data.description || `HTTP ${res.status}`);
         }
-        showToast('Test xabar Telegram kanaliga yuborildi!');
+        showToast('Test chek rasmi Telegram kanaliga yuborildi!');
       } catch (err) {
         showToast(`Xatolik: ${err.message || 'Bot kanalga admin qilinganini tekshiring'}`, 'error');
       }
@@ -684,6 +1012,7 @@
     function saveTelegramConfig(event) {
       event.preventDefault();
       const enabled = Boolean(document.getElementById('tg-enabled-input').checked);
+      const sendAsImage = Boolean(document.getElementById('tg-image-mode-input').checked);
       const botToken = document.getElementById('tg-bot-token-input').value.trim();
       const chatId = document.getElementById('tg-chat-id-input').value.trim();
 
@@ -695,12 +1024,13 @@
       state.telegram = {
         ...state.telegram,
         enabled,
+        sendAsImage,
         botToken,
         chatId
       };
       saveState(state);
       renderContent();
-      showToast(enabled ? 'Telegram kanaliga avtomatik yuborish yoqildi!' : 'Telegram integratsiyasi o\'chirildi', enabled ? 'success' : 'info');
+      showToast(enabled ? 'Telegram kanaliga rasm chek yuborish yoqildi!' : 'Telegram integratsiyasi o\'chirildi', enabled ? 'success' : 'info');
     }
 
     // =========================================================================
@@ -1272,6 +1602,7 @@
 
     function renderTelegramSettingsCardHtml() {
       const tg = state.telegram || {};
+      const isImgMode = tg.sendAsImage !== false;
       return `
         <section class="material-card p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
@@ -1295,6 +1626,16 @@
                 class="w-4 h-4 rounded accent-teal-700"
               />
               <span>Buyurtma tasdiqlanganda chekni Telegram kanaliga avtomatik yuborish</span>
+            </label>
+
+            <label class="flex items-center gap-2 text-xs font-semibold text-teal-800 bg-teal-50/70 p-2 rounded-xl border border-teal-100 cursor-pointer">
+              <input
+                id="tg-image-mode-input"
+                type="checkbox"
+                ${isImgMode ? 'checked' : ''}
+                class="w-4 h-4 rounded accent-teal-700"
+              />
+              <span>🖼 Chekni ilovadagidek PNG rasm ko'rinishida yuborish</span>
             </label>
 
             <div>
@@ -1331,7 +1672,7 @@
                 onclick="sendTestTelegramMessage()"
                 class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
               >
-                📨 Test xabar
+                🖼 Test chek yuborish
               </button>
             </div>
           </form>
@@ -1340,8 +1681,129 @@
             <p class="text-[10px] text-slate-500">Oxirgi yuborilgan chek vaqti: <strong>${escapeHtml(tg.lastSentAt)}</strong></p>
           ` : ''}
           <p class="text-[10px] text-slate-500 leading-relaxed">
-            Eslatma: Botni Telegram kanalingizga <strong>Administrator</strong> sifatida qo'shing va xabar yuborish huquqini bering.
+            Eslatma: Botni Telegram kanalingizga <strong>Administrator</strong> sifatida qo'shing va xabar/rasm yuborish huquqini bering.
           </p>
+        </section>
+      `;
+    }
+
+    function renderCloudSyncSettingsCardHtml() {
+      return `
+        <section class="material-card p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">☁️ Umumiy baza (Supabase Live Sync)</h3>
+              <p class="text-[11px] text-slate-500">2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo</p>
+            </div>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              hasCloudConfig() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
+            }">
+              ${hasCloudConfig() ? 'Ulangan' : 'Ulanmagan'}
+            </span>
+          </div>
+
+          <form onsubmit="saveCloudConfig(event)" class="space-y-2.5">
+            <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
+              <input
+                id="cloud-enabled-input"
+                type="checkbox"
+                ${state.cloud && state.cloud.enabled ? 'checked' : ''}
+                class="w-4 h-4 rounded accent-teal-700"
+              />
+              <span>Umumiy bulutli bazani faollashtirish</span>
+            </label>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+              <input
+                id="cloud-url-input"
+                type="url"
+                value="${escapeHtml((state.cloud && state.cloud.url) || '')}"
+                placeholder="https://xxxx.supabase.co"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
+              />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Anon Key (Publishable)</label>
+              <input
+                id="cloud-key-input"
+                type="text"
+                value="${escapeHtml((state.cloud && state.cloud.anonKey) || '')}"
+                placeholder="eyJhbGciOi..."
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Umumiy ish maydoni kodi (Workspace ID)</label>
+              <input
+                id="cloud-ws-input"
+                type="text"
+                value="${escapeHtml((state.cloud && state.cloud.workspaceId) || 'savdo_ombor_main')}"
+                placeholder="savdo_ombor_main"
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+              />
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 pt-1">
+              <button
+                type="submit"
+                class="py-2.5 px-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
+              >
+                💾 Saqlash
+              </button>
+              <button
+                type="button"
+                onclick="pushStateToCloud(true)"
+                class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+              >
+                ⬆️ Yuborish
+              </button>
+              <button
+                type="button"
+                onclick="pullStateFromCloud(true)"
+                class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
+              >
+                ⬇️ Tortish
+              </button>
+            </div>
+          </form>
+
+          ${state.cloud && state.cloud.lastSyncAt ? `
+            <p class="text-[10px] text-slate-500">Oxirgi sinxronlash vaqti: <strong>${escapeHtml(state.cloud.lastSyncAt)}</strong></p>
+          ` : ''}
+        </section>
+      `;
+    }
+
+    function renderOfflineBackupSettingsCardHtml() {
+      return `
+        <section class="material-card p-4 space-y-2.5">
+          <h3 class="text-sm font-bold text-slate-900">💾 Zaxira nusxa (Offline localStorage)</h3>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="exportBackupJson()"
+              class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+            >
+              ⬇️ JSON zaxira
+            </button>
+            <button
+              type="button"
+              onclick="exportSalesCsv()"
+              class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
+            >
+              📄 CSV hisobot
+            </button>
+          </div>
+          <label class="block w-full text-center py-2.5 px-3 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+            ⬆️ JSON fayldan tiklash
+            <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+          </label>
         </section>
       `;
     }
@@ -1876,114 +2338,9 @@
             </button>
           </section>
 
-          <section class="material-card p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-bold text-slate-900">☁️ Umumiy baza (Supabase Live Sync)</h3>
-                <p class="text-[11px] text-slate-500">2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo</p>
-              </div>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                hasCloudConfig() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-              }">
-                ${hasCloudConfig() ? 'Ulangan' : 'Ulanmagan'}
-              </span>
-            </div>
+          ${renderCloudSyncSettingsCardHtml()}
 
-            <form onsubmit="saveCloudConfig(event)" class="space-y-2.5">
-              <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-                <input
-                  id="cloud-enabled-input"
-                  type="checkbox"
-                  ${state.cloud && state.cloud.enabled ? 'checked' : ''}
-                  class="w-4 h-4 rounded accent-teal-700"
-                />
-                <span>Umumiy bulutli bazani faollashtirish</span>
-              </label>
-
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
-                <input
-                  id="cloud-url-input"
-                  type="url"
-                  value="${escapeHtml((state.cloud && state.cloud.url) || '')}"
-                  placeholder="https://xxxx.supabase.co"
-                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
-                />
-              </div>
-
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Anon Key (Publishable)</label>
-                <input
-                  id="cloud-key-input"
-                  type="text"
-                  value="${escapeHtml((state.cloud && state.cloud.anonKey) || '')}"
-                  placeholder="eyJhbGciOi..."
-                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono"
-                />
-              </div>
-
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Umumiy ish maydoni kodi (Workspace ID)</label>
-                <input
-                  id="cloud-ws-input"
-                  type="text"
-                  value="${escapeHtml((state.cloud && state.cloud.workspaceId) || 'savdo_ombor_main')}"
-                  placeholder="savdo_ombor_main"
-                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
-                />
-              </div>
-
-              <div class="grid grid-cols-3 gap-2 pt-1">
-                <button
-                  type="submit"
-                  class="py-2.5 px-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
-                >
-                  💾 Saqlash
-                </button>
-                <button
-                  type="button"
-                  onclick="pushStateToCloud(true)"
-                  class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
-                >
-                  ⬆️ Yuborish
-                </button>
-                <button
-                  type="button"
-                  onclick="pullStateFromCloud(true)"
-                  class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
-                >
-                  ⬇️ Tortish
-                </button>
-              </div>
-            </form>
-          </section>
-
-          <section class="material-card p-4 space-y-2.5">
-            <h3 class="text-sm font-bold text-slate-900">💾 Zaxira nusxa (Offline localStorage)</h3>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
-              Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.
-            </p>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onclick="exportBackupJson()"
-                class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
-              >
-                ⬇️ JSON zaxira
-              </button>
-              <button
-                type="button"
-                onclick="exportSalesCsv()"
-                class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
-              >
-                📄 CSV hisobot
-              </button>
-            </div>
-            <label class="block w-full text-center py-2.5 px-3 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-              ⬆️ JSON fayldan tiklash
-              <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
-            </label>
-          </section>
+          ${renderOfflineBackupSettingsCardHtml()}
         </div>
       `;
     }
@@ -2508,13 +2865,22 @@
               🗑 Chekni o'chirish
             </button>
           </div>
-          <button
-            type="button"
-            onclick="resendOrderReceiptToTelegram('${ord.id}')"
-            class="w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
-          >
-            📨 Telegram kanaliga yuborish
-          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onclick="resendOrderReceiptToTelegram('${ord.id}')"
+              class="py-2 px-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-sm"
+            >
+              🖼 Kanalga rasm yuborish
+            </button>
+            <button
+              type="button"
+              onclick="downloadReceiptImage('${ord.id}')"
+              class="py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
+            >
+              ⬇️ Rasmni yuklash
+            </button>
+          </div>
           ${!isModal ? `
             <div class="flex justify-end">
               <button
@@ -3566,7 +3932,6 @@
       if (scroller) scroller.scrollTop = 0;
       showToast(`Buyurtma saqlandi va elektron chek shakllantirildi (${formatSom(totalAmount)})!`);
 
-      // Agent va Admin supervayzer buyurtmalari chekini avtomatik Telegram kanaliga yuborish
       if (hasTelegramConfig() && (orderRecord.role === 'ADMIN' || orderRecord.role === 'AGENT_1' || orderRecord.role === 'AGENT_2')) {
         sendOrderReceiptToTelegram(orderRecord, false);
       }
@@ -4491,7 +4856,7 @@
       const note = document.getElementById('expense-note').value.trim();
 
       if (!amount || amount <= 0) {
-        showToast('Xarajat summasini to\'g\'ri kiriting!', 'error');
+        showToast('Xarajat summasini kiriting!', 'error');
         return;
       }
 
@@ -4508,23 +4873,46 @@
 
       saveState(state);
       renderContent();
-      showToast(`${category} xarajati (${formatSom(amount)}) saqlandi`);
+      showToast(`${category} (${formatSom(amount)}) xarajatga qo'shildi`);
     }
 
-    function deleteExpense(id) {
-      state.expenses = state.expenses.filter((e) => e.id !== id);
+    function deleteExpense(expenseId) {
+      state.expenses = state.expenses.filter((e) => e.id !== expenseId);
       saveState(state);
       renderContent();
       showToast('Xarajat o\'chirildi', 'info');
     }
 
     // =========================================================================
-    // 8. SECTION 6: SOZLAMALAR (ADMIN SUPERVAYZER VA AGENTLAR UCHUN BIR XIL)
+    // 8. SECTION 6: SOZLAMA (AGENTDA HAM 3 TA MODUL + ADMIN/DO'KON/MAHSULOT)
     // =========================================================================
+    function renderAgentSettingsTab() {
+      return `
+        <div class="space-y-3.5">
+          <section class="material-card p-4 space-y-1">
+            <h2 class="text-sm font-bold text-slate-900">Agent profili sozlamalari</h2>
+            <p class="text-[11px] text-slate-500">
+              ${escapeHtml(getRoleLabel(state.currentRole))} — Zaxira nusxa, Umumiy baza va Telegram chek sozlamalari
+            </p>
+          </section>
+
+          ${renderOfflineBackupSettingsCardHtml()}
+
+          ${renderCloudSyncSettingsCardHtml()}
+
+          ${renderTelegramSettingsCardHtml()}
+        </div>
+      `;
+    }
+
     function renderSettingsTab() {
       if (state.currentRole === 'DIRECTOR') {
         return renderDirectorSettingsTab();
       }
+      if (state.currentRole === 'AGENT_1' || state.currentRole === 'AGENT_2') {
+        return renderAgentSettingsTab();
+      }
+
       const f = state.filters.settings;
       const activeFiltersCount = [f.shopSearch, f.prodSearch, f.prodStockFilter].filter(Boolean).length;
 
@@ -4541,41 +4929,53 @@
       const filteredProducts = state.products.filter((p) => {
         if (f.prodSearch && !p.name.toLowerCase().includes(f.prodSearch.toLowerCase().trim())) return false;
         if (f.prodStockFilter === 'low' && p.stock > 15) return false;
+        if (f.prodStockFilter === 'ok' && p.stock <= 15) return false;
         return true;
       });
 
       return `
-        <section class="material-card p-4 space-y-2.5">
+        <section class="material-card p-4 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="text-sm font-bold text-slate-900">Sozlamalar va Ma'lumotlar</h2>
-              <p class="text-[11px] text-slate-500">Agentlar, do'konlar (manzil/tel), mahsulotlar va Telegram chek</p>
+              <p class="text-[11px] text-slate-500">Supervayzer boshqaruvi</p>
             </div>
             ${renderFilterToggleButton('settings', activeFiltersCount)}
           </div>
 
           ${f.open ? `
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Do'konlar bo'yicha qidiruv</label>
+                <input
+                  type="text"
+                  value="${escapeHtml(f.shopSearch)}"
+                  oninput="updateSectionFilter('settings', 'shopSearch', this.value)"
+                  placeholder="Do'kon nomi, manzil yoki tel..."
+                  class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium"
+                />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
                 <div>
-                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Do'kon qidirish (nomi, manzil, tel)</label>
-                  <input
-                    type="text"
-                    value="${escapeHtml(f.shopSearch)}"
-                    oninput="updateSectionFilter('settings', 'shopSearch', this.value)"
-                    placeholder="Do'kon yoki tel raqam..."
-                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Mahsulot qidirish</label>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Mahsulot qidiruv</label>
                   <input
                     type="text"
                     value="${escapeHtml(f.prodSearch)}"
                     oninput="updateSectionFilter('settings', 'prodSearch', this.value)"
                     placeholder="Mahsulot nomi..."
-                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium"
                   />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Mahsulot qoldig'i</label>
+                  <select
+                    onchange="updateSectionFilter('settings', 'prodStockFilter', this.value)"
+                    class="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="">Barchasi</option>
+                    <option value="low" ${f.prodStockFilter === 'low' ? 'selected' : ''}>Kam qolgan (≤15)</option>
+                    <option value="ok" ${f.prodStockFilter === 'ok' ? 'selected' : ''}>Yetarli (>15)</option>
+                  </select>
                 </div>
               </div>
               <div class="flex justify-end">
@@ -4589,34 +4989,28 @@
               </div>
             </div>
           ` : ''}
-        </section>
 
-        ${renderTelegramSettingsCardHtml()}
-
-        <section class="material-card p-4 space-y-3">
-          <h3 class="text-sm font-bold text-slate-900">👤 Agentlar nomini o'zgartirish</h3>
-          <form onsubmit="saveAgentNames(event)" class="space-y-2.5">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">1-Agent nomi</label>
-                <input
-                  id="agent-1-input"
-                  type="text"
-                  required
-                  value="${escapeHtml(state.agents.AGENT_1)}"
-                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-                />
-              </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-slate-600 mb-1">2-Agent nomi</label>
-                <input
-                  id="agent-2-input"
-                  type="text"
-                  required
-                  value="${escapeHtml(state.agents.AGENT_2)}"
-                  class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-900"
-                />
-              </div>
+          <form onsubmit="saveAgentNames(event)" class="space-y-2.5 pt-1">
+            <p class="text-xs font-bold text-slate-800">Agent profillari nomlari</p>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">1-Agent ismi</label>
+              <input
+                id="agent-1-name-input"
+                type="text"
+                value="${escapeHtml(state.agents.AGENT_1)}"
+                required
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">2-Agent ismi</label>
+              <input
+                id="agent-2-name-input"
+                type="text"
+                value="${escapeHtml(state.agents.AGENT_2)}"
+                required
+                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
+              />
             </div>
             <button
               type="submit"
@@ -4627,84 +5021,7 @@
           </form>
         </section>
 
-        <section class="material-card p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">🏪 Do'konlar (${filteredShops.length} ta)</h3>
-            <button
-              type="button"
-              onclick="openAddShopModal()"
-              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-            >
-              + Yangi do'kon
-            </button>
-          </div>
-
-          <div class="space-y-2 max-h-64 overflow-y-auto">
-            ${filteredShops.map((shop) => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2.5">
-                <div class="flex items-start gap-2.5 min-w-0">
-                  ${shop.imageData ? `
-                    <img src="${shop.imageData}" alt="${escapeHtml(shop.name)}" class="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0 mt-0.5" />
-                  ` : `
-                    <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-base text-slate-400 shrink-0 mt-0.5">🏪</div>
-                  `}
-                  <div class="min-w-0">
-                    <p class="text-xs font-extrabold text-slate-900 truncate">${escapeHtml(shop.name)}</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">
-                      📍 ${escapeHtml(shop.address || 'Manzil kiritilmagan')}
-                    </p>
-                    <p class="text-[11px] text-teal-800 font-semibold mt-0.5">
-                      📞 ${escapeHtml(shop.phone || 'Tel raqam kiritilmagan')}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onclick="openEditShopModal('${shop.id}')"
-                  class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-teal-700 hover:bg-teal-50 shrink-0"
-                >
-                  ✏️ Tahrir
-                </button>
-              </div>
-            `).join('')}
-          </div>
-        </section>
-
-        <section class="material-card p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-sm font-bold text-slate-900">📦 Mahsulotlar (${filteredProducts.length} ta)</h3>
-            <button
-              type="button"
-              onclick="openAddProductModal()"
-              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-            >
-              + Yangi mahsulot
-            </button>
-          </div>
-
-          <div class="space-y-2 max-h-72 overflow-y-auto">
-            ${filteredProducts.map((p) => `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <img src="${getProductImageUrl(p)}" alt="${escapeHtml(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0" />
-                  <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
-                    <p class="text-[11px] text-slate-500">
-                      Tan: ${formatSom(p.costPrice)} • Sotuv: <strong>${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onclick="openEditProductModal('${p.id}')"
-                  class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
-                >
-                  ✏️ Tahrir
-                </button>
-              </div>
-            `).join('')}
-          </div>
-        </section>
+        ${renderTelegramSettingsCardHtml()}
 
         <section class="material-card p-4 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -4723,137 +5040,101 @@
           >
             📲 Ilovani telefonga o'rnatish
           </button>
-          <p class="text-[10px] text-slate-500 leading-relaxed">
-            Eslatma: Avtomatik o'rnatish va Service Worker faqat <strong>HTTPS</strong> manzilda (GitHub Pages, Vercel, Netlify yoki web-server) ochilganda ishlaydi. Fayl to'g'ridan-to'g'ri xotiradan (<code>file://</code>) ochilsa, brauzer menyusidan <em>Add to Home screen</em> qiling.
-          </p>
         </section>
 
-        <section class="material-card p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">☁️ Umumiy baza (Supabase Live Sync)</h3>
-              <p class="text-[11px] text-slate-500">2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo</p>
-            </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              hasCloudConfig() ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-            }">
-              ${hasCloudConfig() ? 'Ulangan' : 'Ulanmagan'}
-            </span>
+        ${renderCloudSyncSettingsCardHtml()}
+
+        <section class="material-card p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Do'konlar bazasi (${filteredShops.length}/${state.shops.length})</h3>
+            <button
+              type="button"
+              onclick="openAddShopModal()"
+              class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+            >
+              + Yangi do'kon
+            </button>
           </div>
-
-          <form onsubmit="saveCloudConfig(event)" class="space-y-2.5">
-            <label class="flex items-center gap-2 text-xs font-bold text-slate-800 cursor-pointer">
-              <input
-                id="cloud-enabled-input"
-                type="checkbox"
-                ${state.cloud && state.cloud.enabled ? 'checked' : ''}
-                class="w-4 h-4 rounded accent-teal-700"
-              />
-              <span>Umumiy bulutli bazani faollashtirish</span>
-            </label>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
-              <input
-                id="cloud-url-input"
-                type="url"
-                value="${escapeHtml((state.cloud && state.cloud.url) || '')}"
-                placeholder="https://xxxx.supabase.co"
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold"
-              />
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Anon Key (Publishable)</label>
-              <input
-                id="cloud-key-input"
-                type="text"
-                value="${escapeHtml((state.cloud && state.cloud.anonKey) || '')}"
-                placeholder="eyJhbGciOi..."
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono"
-              />
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Umumiy ish maydoni kodi (Workspace ID)</label>
-              <input
-                id="cloud-ws-input"
-                type="text"
-                value="${escapeHtml((state.cloud && state.cloud.workspaceId) || 'savdo_ombor_main')}"
-                placeholder="savdo_ombor_main"
-                class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold"
-              />
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 pt-1">
-              <button
-                type="submit"
-                class="py-2.5 px-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm"
-              >
-                💾 Saqlash
-              </button>
-              <button
-                type="button"
-                onclick="pushStateToCloud(true)"
-                class="py-2.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
-              >
-                ⬆️ Yuborish
-              </button>
-              <button
-                type="button"
-                onclick="pullStateFromCloud(true)"
-                class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold shadow-sm"
-              >
-                ⬇️ Tortish
-              </button>
-            </div>
-          </form>
-
-          ${state.cloud && state.cloud.lastSyncAt ? `
-            <p class="text-[10px] text-slate-500">Oxirgi sinxronlash: <strong>${escapeHtml(state.cloud.lastSyncAt)}</strong></p>
-          ` : ''}
-
-          <details class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
-            <summary class="font-bold text-slate-800 cursor-pointer">SQL jadval yaratish kodi (Supabase SQL Editor)</summary>
-            <pre class="mt-2 p-2 rounded-lg bg-slate-900 text-emerald-200 overflow-x-auto text-[10px] leading-relaxed">create table if not exists public.workspace_state (
-  workspace_id text primary key,
-  state_data jsonb not null,
-  updated_at timestamptz default now()
-);
-alter table public.workspace_state enable row level security;
-create policy "allow_all_workspace" on public.workspace_state
-  for all using (true) with check (true);
-alter publication supabase_realtime add table public.workspace_state;</pre>
-          </details>
+          <div class="space-y-1.5 max-h-56 overflow-y-auto">
+            ${filteredShops.map((s) => `
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <p class="font-bold text-slate-900 truncate">${escapeHtml(s.name)}</p>
+                  <p class="text-[11px] text-slate-500 truncate">${escapeHtml(s.address || '')} ${s.phone ? `• ${escapeHtml(s.phone)}` : ''}</p>
+                </div>
+                <button
+                  type="button"
+                  onclick="deleteShop('${s.id}')"
+                  class="text-rose-500 hover:text-rose-700 px-1.5 py-1 shrink-0"
+                  title="O'chirish"
+                >🗑</button>
+              </div>
+            `).join('')}
+          </div>
         </section>
 
         <section class="material-card p-4 space-y-2.5">
-          <h3 class="text-sm font-bold text-slate-900">💾 Zaxira nusxa (Offline localStorage)</h3>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.
-          </p>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">Mahsulotlar narxlari (${filteredProducts.length}/${state.products.length} tur)</h3>
             <button
               type="button"
-              onclick="exportBackupJson()"
-              class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              onclick="openAddProductModal()"
+              class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
             >
-              ⬇️ JSON zaxira
-            </button>
-            <button
-              type="button"
-              onclick="exportSalesCsv()"
-              class="py-2.5 px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold"
-            >
-              📄 CSV hisobot
+              + Yangi mahsulot
             </button>
           </div>
-          <label class="block w-full text-center py-2.5 px-3 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-            ⬆️ JSON fayldan tiklash
-            <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
-          </label>
+          <div class="space-y-2">
+            ${filteredProducts.map((p) => `
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${getProductImageUrl(p)}" alt="${escapeHtml(p.name)}" class="w-10 h-10 rounded-xl object-cover shrink-0 border border-slate-200" />
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(p.name)}</p>
+                    <p class="text-[11px] text-slate-500">
+                      Tan: <strong>${formatSom(p.costPrice)}</strong> • Sotuv: <strong class="text-teal-800">${formatSom(p.sellPrice)}</strong> • Qoldiq: <strong>${p.stock}</strong>
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onclick="openEditProductModal('${p.id}')"
+                  class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 hover:bg-slate-100 shrink-0"
+                >
+                  ✏️ Narx
+                </button>
+              </div>
+            `).join('')}
+          </div>
         </section>
+
+        ${renderOfflineBackupSettingsCardHtml()}
       `;
+    }
+
+    function saveAgentNames(event) {
+      event.preventDefault();
+      const a1 = document.getElementById('agent-1-name-input').value.trim();
+      const a2 = document.getElementById('agent-2-name-input').value.trim();
+      if (!a1 || !a2) return;
+
+      const oldA1 = state.agents.AGENT_1;
+      const oldA2 = state.agents.AGENT_2;
+      state.agents.AGENT_1 = a1;
+      state.agents.AGENT_2 = a2;
+
+      state.orders.forEach((o) => {
+        if (o.role === 'AGENT_1' && o.agentName === oldA1) o.agentName = a1;
+        if (o.role === 'AGENT_2' && o.agentName === oldA2) o.agentName = a2;
+      });
+      state.expenses.forEach((e) => {
+        if (e.role === 'AGENT_1' && e.userName === oldA1) e.userName = a1;
+        if (e.role === 'AGENT_2' && e.userName === oldA2) e.userName = a2;
+      });
+
+      saveState(state);
+      renderAll();
+      showToast('Agent profillari nomlari yangilandi');
     }
 
     function saveCloudConfig(event) {
@@ -4861,10 +5142,10 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const enabled = Boolean(document.getElementById('cloud-enabled-input').checked);
       const url = document.getElementById('cloud-url-input').value.trim();
       const anonKey = document.getElementById('cloud-key-input').value.trim();
-      const workspaceId = document.getElementById('cloud-ws-input').value.trim() || 'savdo_ombor_main';
+      const workspaceId = (document.getElementById('cloud-ws-input').value.trim() || 'savdo_ombor_main');
 
       if (enabled && (!url || !anonKey)) {
-        showToast('Supabase URL va Anon Key ni kiriting!', 'error');
+        showToast('Bulutli bazani yoqish uchun Supabase URL va Anon Key kiriting!', 'error');
         return;
       }
 
@@ -4875,123 +5156,36 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         anonKey,
         workspaceId
       };
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      connectCloudRealtime();
-      renderContent();
-      if (enabled) {
-        pullStateFromCloud(true);
-      } else {
-        showToast('Bulutli sinxronlash o\'chirildi (Offline rejim)', 'info');
-      }
-    }
-
-    function saveAgentNames(event) {
-      event.preventDefault();
-      const a1 = document.getElementById('agent-1-input').value.trim();
-      const a2 = document.getElementById('agent-2-input').value.trim();
-      if (a1) state.agents.AGENT_1 = a1;
-      if (a2) state.agents.AGENT_2 = a2;
       saveState(state);
-      renderAll();
-      showToast('Agent nomlari yangilandi');
-    }
-
-    let modalPendingImageData = '';
-
-    function handleModalImageSelect(inputEl, previewImgId, placeholderId, removeBtnId) {
-      const file = inputEl && inputEl.files && inputEl.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (ev) {
-        const img = new Image();
-        img.onload = function () {
-          const maxDim = 480;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxDim || h > maxDim) {
-            if (w > h) {
-              h = Math.round((h * maxDim) / w);
-              w = maxDim;
-            } else {
-              w = Math.round((w * maxDim) / h);
-              h = maxDim;
-            }
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          modalPendingImageData = canvas.toDataURL('image/jpeg', 0.78);
-
-          const previewEl = document.getElementById(previewImgId);
-          const phEl = document.getElementById(placeholderId);
-          const rmBtn = document.getElementById(removeBtnId);
-          if (previewEl) {
-            previewEl.src = modalPendingImageData;
-            previewEl.classList.remove('hidden');
-          }
-          if (phEl) phEl.classList.add('hidden');
-          if (rmBtn) rmBtn.classList.remove('hidden');
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function clearModalImage(previewImgId, placeholderId, removeBtnId) {
-      modalPendingImageData = '__REMOVE__';
-      const previewEl = document.getElementById(previewImgId);
-      const phEl = document.getElementById(placeholderId);
-      const rmBtn = document.getElementById(removeBtnId);
-      if (previewEl) {
-        previewEl.src = '';
-        previewEl.classList.add('hidden');
+      connectCloudRealtime();
+      if (enabled) {
+        pullStateFromCloud(false).then(() => pushStateToCloud(true));
+      } else {
+        updateCloudBadge('offline');
+        showToast('Offline rejimga o\'tkazildi', 'info');
       }
-      if (phEl) phEl.classList.remove('hidden');
-      if (rmBtn) rmBtn.classList.add('hidden');
+      renderContent();
     }
 
     function openAddShopModal() {
-      modalPendingImageData = '';
       openActionModal(
-        `🏪 Yangi do'kon qo'shish`,
+        '🏪 Yangi do\'kon qo\'shish',
         `
           <form onsubmit="submitAddShop(event)" class="space-y-3">
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon nomi *</label>
-              <input id="new-shop-name" type="text" required placeholder="Masalan: Anor Supermarket" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon nomi</label>
+              <input id="new-shop-name" type="text" required placeholder="Masalan: Jahon Savdo" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Manzili</label>
-              <input id="new-shop-address" type="text" placeholder="Masalan: Amir Temur ko'chasi, 25" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Manzil</label>
+              <input id="new-shop-address" type="text" placeholder="Ko'cha, uy raqami" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
-              <input id="new-shop-phone" type="tel" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon</label>
+              <input id="new-shop-phone" type="text" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon rasmi (ixtiyoriy)</label>
-              <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <img id="new-shop-img-preview" src="" alt="" class="hidden w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
-                <div id="new-shop-img-placeholder" class="w-14 h-14 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-lg text-slate-400 shrink-0">🏪</div>
-                <div class="flex-1 space-y-1.5">
-                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer">
-                    📷 Rasm yuklash
-                    <input type="file" accept="image/*" onchange="handleModalImageSelect(this, 'new-shop-img-preview', 'new-shop-img-placeholder', 'new-shop-img-remove')" class="hidden" />
-                  </label>
-                  <button
-                    id="new-shop-img-remove"
-                    type="button"
-                    onclick="clearModalImage('new-shop-img-preview', 'new-shop-img-placeholder', 'new-shop-img-remove')"
-                    class="hidden ml-1.5 px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold"
-                  >O'chirish</button>
-                  <p class="text-[10px] text-slate-500">Do'kon peshtaxtasi yoki tashqi ko'rinishi rasmi</p>
-                </div>
-              </div>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm">
-              Do'konni saqlash
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">
+              Do'konni qo'shish
             </button>
           </form>
         `
@@ -5005,163 +5199,100 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const phone = document.getElementById('new-shop-phone').value.trim();
       if (!name) return;
 
-      const imageData = modalPendingImageData && modalPendingImageData !== '__REMOVE__' ? modalPendingImageData : '';
-      state.shops.push({ id: `shop_${Date.now()}`, name, address, phone, imageData });
+      state.shops.push({
+        id: `shop_${Date.now()}`,
+        name,
+        address,
+        phone
+      });
       state.draftOrder.shopName = name;
-      modalPendingImageData = '';
+      shopDropdownOpen = false;
       saveState(state);
       closeActionModal();
       renderContent();
       showToast(`"${name}" do'koni qo'shildi`);
     }
 
-    function openEditShopModal(shopId) {
-      const shop = state.shops.find((s) => s.id === shopId);
-      if (!shop) return;
-      modalPendingImageData = '';
-      const hasImg = Boolean(shop.imageData);
-
-      openActionModal(
-        `✏️ Do'konni tahrirlash`,
-        `
-          <form onsubmit="submitEditShop(event, '${shop.id}')" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon nomi *</label>
-              <input id="edit-shop-name" type="text" required value="${escapeHtml(shop.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Manzili</label>
-              <input id="edit-shop-address" type="text" value="${escapeHtml(shop.address || '')}" placeholder="Ko'cha, uy, mo'ljal..." class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Telefon raqami</label>
-              <input id="edit-shop-phone" type="tel" value="${escapeHtml(shop.phone || '')}" placeholder="+998 90 123 45 67" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Do'kon rasmi</label>
-              <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <img id="edit-shop-img-preview" src="${hasImg ? shop.imageData : ''}" alt="" class="${hasImg ? '' : 'hidden '}w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
-                <div id="edit-shop-img-placeholder" class="${hasImg ? 'hidden ' : ''}w-14 h-14 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-lg text-slate-400 shrink-0">🏪</div>
-                <div class="flex-1 space-y-1.5">
-                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer">
-                    📷 ${hasImg ? 'Rasmni almashtirish' : 'Rasm yuklash'}
-                    <input type="file" accept="image/*" onchange="handleModalImageSelect(this, 'edit-shop-img-preview', 'edit-shop-img-placeholder', 'edit-shop-img-remove')" class="hidden" />
-                  </label>
-                  <button
-                    id="edit-shop-img-remove"
-                    type="button"
-                    onclick="clearModalImage('edit-shop-img-preview', 'edit-shop-img-placeholder', 'edit-shop-img-remove')"
-                    class="${hasImg ? '' : 'hidden '}ml-1.5 px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold"
-                  >O'chirish</button>
-                  <p class="text-[10px] text-slate-500">Do'kon rasmini qo'shish yoki yangilash</p>
-                </div>
-              </div>
-            </div>
-            <div class="flex gap-2">
-              <button type="submit" class="flex-1 py-3 rounded-xl bg-teal-700 text-white text-sm font-bold shadow-sm">
-                Saqlash
-              </button>
-              <button type="button" onclick="deleteShop('${shop.id}')" class="px-4 py-3 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold">
-                O'chirish
-              </button>
-            </div>
-          </form>
-        `
-      );
-    }
-
-    function submitEditShop(event, shopId) {
-      event.preventDefault();
-      const shop = state.shops.find((s) => s.id === shopId);
-      if (!shop) return;
-      const oldName = shop.name;
-      const newName = document.getElementById('edit-shop-name').value.trim();
-      const newAddress = document.getElementById('edit-shop-address').value.trim();
-      const newPhone = document.getElementById('edit-shop-phone').value.trim();
-      if (!newName) return;
-
-      shop.name = newName;
-      shop.address = newAddress;
-      shop.phone = newPhone;
-      if (modalPendingImageData === '__REMOVE__') {
-        shop.imageData = '';
-      } else if (modalPendingImageData) {
-        shop.imageData = modalPendingImageData;
-      }
-      modalPendingImageData = '';
-
-      if (oldName !== newName) {
-        state.orders.forEach((o) => {
-          if (o.shopName === oldName) o.shopName = newName;
-        });
-        if (state.draftOrder.shopName === oldName) {
-          state.draftOrder.shopName = newName;
-        }
-      }
-
-      saveState(state);
-      closeActionModal();
-      renderContent();
-      showToast('Do\'kon ma\'lumotlari yangilandi');
-    }
-
     function deleteShop(shopId) {
-      if (state.shops.length <= 1) {
-        showToast('Kamida 1 ta do\'kon qolishi kerak!', 'error');
-        return;
-      }
       state.shops = state.shops.filter((s) => s.id !== shopId);
       saveState(state);
-      closeActionModal();
       renderContent();
       showToast('Do\'kon o\'chirildi', 'info');
     }
 
+    let modalPendingImageData = '';
+
+    function readImageFileAsCompressedDataUrl(file, callback) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSide = 320;
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxSide) {
+            h = Math.round((h * maxSide) / w);
+            w = maxSide;
+          } else if (h >= w && h > maxSide) {
+            w = Math.round((w * maxSide) / h);
+            h = maxSide;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          callback(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function onModalProductImageChange(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      readImageFileAsCompressedDataUrl(file, (dataUrl) => {
+        modalPendingImageData = dataUrl;
+        const preview = document.getElementById('modal-prod-img-preview');
+        if (preview) preview.src = dataUrl;
+      });
+    }
+
     function openAddProductModal() {
       modalPendingImageData = '';
+      const defaultAvatar = getProductImageUrl({ id: 'new_p', name: 'Yangi Mahsulot' });
       openActionModal(
-        `📦 Yangi mahsulot qo'shish`,
+        '📦 Yangi mahsulot qo\'shish',
         `
           <form onsubmit="submitAddProduct(event)" class="space-y-3">
+            <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+              <img id="modal-prod-img-preview" src="${defaultAvatar}" alt="Rasm" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200" />
+              <div class="flex-1 min-w-0">
+                <label class="block text-xs font-bold text-slate-800 mb-1">Mahsulot rasmi (ixtiyoriy)</label>
+                <input type="file" accept="image/*" onchange="onModalProductImageChange(event)" class="block w-full text-[11px] text-slate-600" />
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Mahsulot nomi</label>
-              <input id="new-prod-name" type="text" required placeholder="Masalan: Gazli ichimlik (blok)" class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold" />
+              <input id="new-prod-name" type="text" required placeholder="Masalan: Choy paketli (karobka)" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold" />
             </div>
             <div class="grid grid-cols-2 gap-2.5">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Tan narxi (so'm)</label>
-                <input id="new-prod-cost" type="number" min="0" required placeholder="40000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+                <input id="new-prod-cost" type="number" min="0" required placeholder="100000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Sotuv narxi (so'm)</label>
-                <input id="new-prod-sell" type="number" min="0" required placeholder="52000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-teal-800" />
+                <input id="new-prod-sell" type="number" min="0" required placeholder="125000" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-teal-800" />
               </div>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Boshlang'ich ombor qoldig'i</label>
               <input id="new-prod-stock" type="number" min="0" required value="50" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Mahsulot rasmi (ixtiyoriy)</label>
-              <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <img id="new-prod-img-preview" src="" alt="" class="hidden w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
-                <div id="new-prod-img-placeholder" class="w-14 h-14 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-lg text-slate-400 shrink-0">📦</div>
-                <div class="flex-1 space-y-1.5">
-                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer">
-                    📷 Rasm yuklash
-                    <input type="file" accept="image/*" onchange="handleModalImageSelect(this, 'new-prod-img-preview', 'new-prod-img-placeholder', 'new-prod-img-remove')" class="hidden" />
-                  </label>
-                  <button
-                    id="new-prod-img-remove"
-                    type="button"
-                    onclick="clearModalImage('new-prod-img-preview', 'new-prod-img-placeholder', 'new-prod-img-remove')"
-                    class="hidden ml-1.5 px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold"
-                  >O'chirish</button>
-                  <p class="text-[10px] text-slate-500">Agent buyurtma oynasida ko'rinadigan rasm</p>
-                </div>
-              </div>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white text-sm font-bold shadow-sm">
+            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm">
               Mahsulotni saqlash
             </button>
           </form>
@@ -5177,9 +5308,19 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const stock = parseInt(document.getElementById('new-prod-stock').value, 10) || 0;
       if (!name) return;
 
-      const imageData = modalPendingImageData && modalPendingImageData !== '__REMOVE__' ? modalPendingImageData : '';
-      const newProd = { id: `p_${Date.now()}`, name, costPrice, sellPrice, stock, imageData };
+      const newProd = {
+        id: `p_${Date.now()}`,
+        name,
+        costPrice,
+        sellPrice,
+        stock,
+        imageData: modalPendingImageData || ''
+      };
       state.products.push(newProd);
+      if (state.draftOrder && modalPendingImageData) {
+        state.draftOrder.productImages = state.draftOrder.productImages || {};
+        state.draftOrder.productImages[newProd.id] = modalPendingImageData;
+      }
       if (stock > 0) {
         state.stockLogs.unshift({
           id: `log_${Date.now()}`,
@@ -5187,67 +5328,45 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
           type: 'KIRIM',
           productName: name,
           qty: stock,
-          note: 'Yangi mahsulot qo\'shildi'
+          note: 'Yangi mahsulot boshlang\'ich qoldig\'i'
         });
       }
-
       modalPendingImageData = '';
       saveState(state);
       closeActionModal();
       renderContent();
-      showToast(`"${name}" qo'shildi`);
+      showToast(`"${name}" mahsuloti qo'shildi`);
     }
 
     function openEditProductModal(productId) {
-      const p = state.products.find((item) => item.id === productId);
-      if (!p) return;
-      modalPendingImageData = '';
-      const hasImg = Boolean(p.imageData);
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
+      modalPendingImageData = prod.imageData || '';
 
       openActionModal(
-        `✏️ Mahsulotni tahrirlash`,
+        `✏️ Narxni o'zgartirish`,
         `
-          <form onsubmit="submitEditProduct(event, '${p.id}')" class="space-y-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Nomi</label>
-              <input id="edit-prod-name" type="text" required value="${escapeHtml(p.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Tan narxi (so'm)</label>
-                <input id="edit-prod-cost" type="number" min="0" required value="${p.costPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">Sotuv narxi (so'm)</label>
-                <input id="edit-prod-sell" type="number" min="0" required value="${p.sellPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-teal-800" />
+          <form onsubmit="submitEditProduct(event, '${prod.id}')" class="space-y-3">
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+              <img id="modal-prod-img-preview" src="${getProductImageUrl(prod)}" alt="${escapeHtml(prod.name)}" class="w-14 h-14 rounded-xl object-cover shrink-0 border border-slate-200" />
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-900 truncate">${escapeHtml(prod.name)}</p>
+                <label class="block text-[11px] font-semibold text-teal-700 mt-1 cursor-pointer">
+                  📷 Rasmni almashtirish
+                  <input type="file" accept="image/*" onchange="onModalProductImageChange(event)" class="block w-full text-[10px] text-slate-500 mt-0.5" />
+                </label>
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Ombor qoldig'i</label>
-              <input id="edit-prod-stock" type="number" min="0" required value="${p.stock}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tan narxi (so'm)</label>
+              <input id="edit-prod-cost" type="number" min="0" required value="${prod.costPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Mahsulot rasmi</label>
-              <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
-                <img id="edit-prod-img-preview" src="${hasImg ? p.imageData : getProductImageUrl(p)}" alt="" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />
-                <div id="edit-prod-img-placeholder" class="hidden w-14 h-14 rounded-xl bg-white border border-dashed border-slate-300 flex items-center justify-center text-lg text-slate-400 shrink-0">📦</div>
-                <div class="flex-1 space-y-1.5">
-                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer">
-                    📷 ${hasImg ? 'Rasmni almashtirish' : 'Rasm yuklash'}
-                    <input type="file" accept="image/*" onchange="handleModalImageSelect(this, 'edit-prod-img-preview', 'edit-prod-img-placeholder', 'edit-prod-img-remove')" class="hidden" />
-                  </label>
-                  <button
-                    id="edit-prod-img-remove"
-                    type="button"
-                    onclick="clearModalImage('edit-prod-img-preview', 'edit-prod-img-placeholder', 'edit-prod-img-remove')"
-                    class="${hasImg ? '' : 'hidden '}ml-1.5 px-2.5 py-1.5 rounded-xl bg-rose-100 text-rose-700 text-xs font-bold"
-                  >O'chirish</button>
-                  <p class="text-[10px] text-slate-500">Mahsulotning haqiqiy rasmini yuklang</p>
-                </div>
-              </div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sotuv narxi (so'm)</label>
+              <input id="edit-prod-sell" type="number" min="0" required value="${prod.sellPrice}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-teal-800" />
             </div>
-            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 text-white text-sm font-bold shadow-sm">
-              O'zgarishlarni saqlash
+            <button type="submit" class="w-full py-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-sm">
+              Narxlarni saqlash
             </button>
           </form>
         `
@@ -5256,57 +5375,64 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
 
     function submitEditProduct(event, productId) {
       event.preventDefault();
-      const p = state.products.find((item) => item.id === productId);
-      if (!p) return;
+      const prod = state.products.find((p) => p.id === productId);
+      if (!prod) return;
 
-      p.name = document.getElementById('edit-prod-name').value.trim() || p.name;
-      p.costPrice = parseFloat(document.getElementById('edit-prod-cost').value) || 0;
-      p.sellPrice = parseFloat(document.getElementById('edit-prod-sell').value) || 0;
-      p.stock = Math.max(0, parseInt(document.getElementById('edit-prod-stock').value, 10) || 0);
-      if (modalPendingImageData === '__REMOVE__') {
-        p.imageData = '';
-      } else if (modalPendingImageData) {
-        p.imageData = modalPendingImageData;
+      prod.costPrice = parseFloat(document.getElementById('edit-prod-cost').value) || 0;
+      prod.sellPrice = parseFloat(document.getElementById('edit-prod-sell').value) || 0;
+      if (modalPendingImageData) {
+        prod.imageData = modalPendingImageData;
+        if (state.draftOrder) {
+          state.draftOrder.productImages = state.draftOrder.productImages || {};
+          state.draftOrder.productImages[prod.id] = modalPendingImageData;
+        }
+      }
+      if (state.draftOrder.selectedProductId === prod.id) {
+        state.draftOrder.customSellPrice = Math.max(prod.costPrice || 0, prod.sellPrice || 0);
       }
       modalPendingImageData = '';
 
       saveState(state);
       closeActionModal();
       renderContent();
-      showToast('Mahsulot yangilandi');
+      showToast(`${prod.name} narxlari yangilandi`);
     }
 
     function exportBackupJson() {
-      const dataStr = JSON.stringify(state, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `savdo_ombor_backup_${getTodayStr()}.json`;
+      a.download = `savdo_ombor_zaxira_${getTodayStr()}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('JSON zaxira fayli yuklab olindi');
+      showToast('JSON zaxira nusxa yuklab olindi');
     }
 
     function exportSalesCsv() {
-      const headers = ['ID', 'Sana', 'Agent', 'Dokon', 'Tolov turi', 'Mahsulotlar', 'Jami summa', 'Foyda', 'Qolgan qarz'];
-      const rows = state.orders.map((o) => [
-        o.id,
-        o.date,
-        o.agentName,
-        o.shopName,
-        o.paymentType,
-        o.items.map((i) => `${i.name} x${i.qty} (${i.sellPrice})`).join('; '),
-        o.totalAmount,
-        o.profit,
-        o.debtRemaining
-      ]);
-      const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const rows = [
+        ['Buyurtma ID', 'Sana', 'Profil', 'Agent', 'Do\'kon', 'To\'lov turi', 'Jami summa', 'To\'langan', 'Qolgan qarz', 'Foyda']
+      ];
+      state.orders.forEach((o) => {
+        rows.push([
+          o.id,
+          o.date,
+          o.role,
+          o.agentName,
+          o.shopName,
+          o.paymentType,
+          o.totalAmount,
+          o.paidAmount,
+          o.debtRemaining,
+          o.profit
+        ]);
+      });
+      const csvContent = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `sotuv_hisobot_${getTodayStr()}.csv`;
+      a.download = `savdo_hisobot_${getTodayStr()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('CSV hisobot yuklab olindi');
@@ -5316,58 +5442,41 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = (e) => {
         try {
-          const parsed = JSON.parse(e.target.result);
-          if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.orders)) {
-            throw new Error('Noto\'g\'ri format');
+          const imported = JSON.parse(e.target.result);
+          if (!imported || !Array.isArray(imported.products) || !Array.isArray(imported.orders)) {
+            showToast('Noto\'g\'ri zaxira fayl formati!', 'error');
+            return;
           }
           const defaults = createInitialState();
           state = {
             ...defaults,
-            ...parsed,
-            filters: defaults.filters,
-            sectionFilters: defaults.sectionFilters
+            ...imported,
+            agents: { ...defaults.agents, ...(imported.agents || {}) },
+            draftOrder: { ...defaults.draftOrder, ...(imported.draftOrder || {}) },
+            cloud: { ...defaults.cloud, ...(imported.cloud || {}) },
+            telegram: { ...defaults.telegram, ...(imported.telegram || {}) }
           };
+          normalizeTabForRole();
           saveState(state);
           renderAll();
-          showToast('Ma\'lumotlar muvaffaqiyatli tiklandi!');
+          showToast('Ma\'lumotlar zaxira fayldan tiklandi!');
         } catch (err) {
-          showToast('JSON faylni o\'qishda xatolik!', 'error');
+          showToast('Faylni o\'qishda xatolik!', 'error');
         }
       };
       reader.readAsText(file);
     }
 
     // =========================================================================
-    // 9. NAVIGATION & RENDER PIPELINE
+    // 9. NAVIGATION & MAIN RENDER LOOP
     // =========================================================================
-    function getNavIconSvg(id) {
-      switch (id) {
-        case 'dashboard':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="9" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9"/><rect x="14" y="3" width="7" height="5" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9"/><rect x="14" y="12" width="7" height="9" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9"/><rect x="3" y="16" width="7" height="5" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.9"/></svg>`;
-        case 'sales':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M4 19V11M10 19V7M16 19V13M21 5L15 11L11 7L4 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-        case 'order':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M3 4H5.5L7.5 14.5H18.5L20.5 7H6.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="18.5" r="1.5" fill="currentColor"/><circle cx="17.5" cy="18.5" r="1.5" fill="currentColor"/></svg>`;
-        case 'stock':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
-        case 'debts':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.9"/><path d="M3 10H21M7 15H11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
-        case 'expense':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><path d="M6 3H18V21L15 19L12 21L9 19L6 21V3Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9.5 8H14.5M9.5 12H14.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`;
-        case 'settings':
-          return `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9c.2.7.8 1.1 1.5 1.1H21a2 2 0 1 1 0 4h-.1c-.7 0-1.3.4-1.5 1Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-        default:
-          return '';
-      }
-    }
-
     function getVisibleTabsForRole(role) {
       if (role === 'DIRECTOR') {
         return [
-          { id: 'dashboard', label: 'Direktor' },
-          { id: 'settings', label: 'Sozlamalar' }
+          { id: 'dashboard', label: 'Dashboard' },
+          { id: 'settings', label: 'Sozlama' }
         ];
       }
       return [
@@ -5375,254 +5484,279 @@ alter publication supabase_realtime add table public.workspace_state;</pre>
         { id: 'order', label: 'Buyurtma' },
         { id: 'stock', label: 'Ombor' },
         { id: 'debts', label: 'Qarzlar' },
-        { id: 'expense', label: 'Harajat' },
+        { id: 'expense', label: 'Xarajat' },
         { id: 'settings', label: 'Sozlama' }
       ];
     }
 
-    function switchTab(tabId) {
-      state.activeTab = tabId;
-      saveState(state);
-      renderHeader();
-      renderBottomNav();
-      renderContent();
-      const scroller = document.getElementById('main-content');
-      if (scroller) scroller.scrollTop = 0;
-    }
+    function renderHeaderAndNav() {
+      const shellEl = document.getElementById('app');
+      if (shellEl) {
+        shellEl.classList.toggle('director-wide', state.currentRole === 'DIRECTOR');
+      }
 
-    function renderHeader() {
       const subtitle = document.getElementById('active-user-subtitle');
-      const badgeText = document.getElementById('role-badge-text');
-      const badgeDot = document.getElementById('role-badge-dot');
-      const shell = document.getElementById('app');
+      const roleText = document.getElementById('role-badge-text');
+      const roleDot = document.getElementById('role-badge-dot');
 
-      if (shell) {
-        if (state.currentRole === 'DIRECTOR') {
-          shell.classList.add('director-wide');
-        } else {
-          shell.classList.remove('director-wide');
-        }
-      }
+      const label = getRoleLabel(state.currentRole);
+      subtitle.textContent = `Faol profil: ${label}`;
+      roleText.textContent =
+        state.currentRole === 'DIRECTOR'
+          ? 'Direktor'
+          : state.currentRole === 'ADMIN'
+          ? 'ADMIN'
+          : state.currentRole === 'AGENT_1'
+          ? '1-Agent'
+          : '2-Agent';
 
-      if (state.currentRole === 'DIRECTOR') {
-        subtitle.textContent = 'Direktor boshqaruv paneli (To\'liq tahlil)';
-        badgeText.textContent = 'Direktor';
-        badgeDot.className = 'w-2 h-2 rounded-full bg-indigo-600';
-      } else if (state.currentRole === 'ADMIN') {
-        subtitle.textContent = 'ADMIN (Supervayzer) • Barcha ma\'lumotlar';
-        badgeText.textContent = 'ADMIN';
-        badgeDot.className = 'w-2 h-2 rounded-full bg-amber-500';
-      } else if (state.currentRole === 'AGENT_1') {
-        subtitle.textContent = `${state.agents.AGENT_1} • Shaxsiy kabinet`;
-        badgeText.textContent = '1-Agent';
-        badgeDot.className = 'w-2 h-2 rounded-full bg-teal-600';
-      } else {
-        subtitle.textContent = `${state.agents.AGENT_2} • Shaxsiy kabinet`;
-        badgeText.textContent = '2-Agent';
-        badgeDot.className = 'w-2 h-2 rounded-full bg-sky-600';
-      }
-    }
+      roleDot.className = `w-2 h-2 rounded-full ${
+        state.currentRole === 'DIRECTOR'
+          ? 'bg-indigo-600'
+          : state.currentRole === 'ADMIN'
+          ? 'bg-amber-500'
+          : state.currentRole === 'AGENT_1'
+          ? 'bg-emerald-600'
+          : 'bg-sky-600'
+      }`;
 
-    function renderBottomNav() {
-      const nav = document.getElementById('bottom-nav');
       const tabs = getVisibleTabsForRole(state.currentRole);
-      nav.className = `bg-white border-t border-slate-200 px-1 py-1.5 grid ${
+      if (!tabs.some((t) => t.id === state.activeTab)) {
+        state.activeTab = tabs[0].id;
+      }
+
+      const icons = {
+        dashboard: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/><rect x="13" y="3" width="8" height="5" rx="1.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/><rect x="13" y="10" width="8" height="11" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/></svg>`,
+        sales: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><path d="M4 19V5M4 19H20M8 15V11M12 15V7M16 15V12M20 15V9" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+        order: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><path d="M6 7H20L18.5 14.5H7.5L6 7ZM6 7L5.2 4H2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="19" r="1.6" fill="currentColor"/><circle cx="17" cy="19" r="1.6" fill="currentColor"/><path d="M13 8.5V12.5M11 10.5H15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+        stock: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 7.5V16.5L12 21L4 16.5V7.5L12 3Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 12L20 7.5M12 12V21M12 12L4 7.5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`,
+        debts: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><path d="M6 3.5H18V20.5L15.5 18.8L13.2 20.5L12 19.6L10.8 20.5L8.5 18.8L6 20.5V3.5Z" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8H15M9 12H15M9 15.5H12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+        expense: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="5" width="19" height="14" rx="2.5" fill="currentColor" fill-opacity="0.15" stroke="currentColor" stroke-width="2"/><path d="M2.5 10H21.5M6.5 15H10.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+        settings: `<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="2"/><path d="M19.4 15A1.65 1.65 0 0 0 19.73 16.82L19.79 16.88A2 2 0 1 1 16.96 19.71L16.9 19.65A1.65 1.65 0 0 0 15.08 19.32A1.65 1.65 0 0 0 14 20.83V21A2 2 0 1 1 10 21V20.91A1.65 1.65 0 0 0 9 19.4A1.65 1.65 0 0 0 7.18 19.73L7.12 19.79A2 2 0 1 1 4.29 16.96L4.35 16.9A1.65 1.65 0 0 0 4.68 15.08A1.65 1.65 0 0 0 3.17 14H3A2 2 0 1 1 3 10H3.09A1.65 1.65 0 0 0 4.6 9A1.65 1.65 0 0 0 4.27 7.18L4.21 7.12A2 2 0 1 1 7.04 4.29L7.1 4.35A1.65 1.65 0 0 0 8.92 4.68H9A1.65 1.65 0 0 0 10 3.17V3A2 2 0 1 1 14 3V3.09A1.65 1.65 0 0 0 15 4.6A1.65 1.65 0 0 0 16.82 4.27L16.88 4.21A2 2 0 1 1 19.71 7.04L19.65 7.1A1.65 1.65 0 0 0 19.32 8.92V9A1.65 1.65 0 0 0 20.83 10H21A2 2 0 1 1 21 14H20.91A1.65 1.65 0 0 0 19.4 15Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+      };
+
+      const navEl = document.getElementById('bottom-nav');
+      navEl.className = `bg-white border-t border-slate-200 px-1 py-1.5 grid ${
         tabs.length === 2 ? 'grid-cols-2' : 'grid-cols-6'
       } gap-0.5 fixed sm:absolute bottom-0 left-0 right-0 z-30 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]`;
-      nav.innerHTML = tabs
-        .map((t) => {
-          const active = state.activeTab === t.id;
-          return `
-            <button
-              type="button"
-              onclick="switchTab('${t.id}')"
-              class="flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
-                active ? 'bg-teal-50 text-teal-800' : 'text-slate-500 hover:bg-slate-50'
-              }"
-            >
-              <span class="leading-none flex items-center justify-center">${getNavIconSvg(t.id)}</span>
-              <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-full">${t.label}</span>
-            </button>
-          `;
-        })
-        .join('');
+
+      navEl.innerHTML = tabs.map((t) => {
+        const active = state.activeTab === t.id;
+        return `
+          <button
+            type="button"
+            onclick="switchTab('${t.id}')"
+            class="flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition ${
+              active ? 'text-teal-700 bg-teal-50/90 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
+            }"
+          >
+            ${icons[t.id] || ''}
+            <span class="text-[10px] mt-0.5 leading-none truncate max-w-full">${t.label}</span>
+          </button>
+        `;
+      }).join('');
     }
 
     function renderContent() {
-      const main = document.getElementById('main-content');
-      if (!main) return;
+      const mainEl = document.getElementById('main-content');
+      if (!mainEl) return;
+
+      if (state.currentRole === 'DIRECTOR') {
+        if (state.activeTab === 'settings') {
+          mainEl.innerHTML = renderDirectorSettingsTab();
+        } else {
+          state.activeTab = 'dashboard';
+          mainEl.innerHTML = renderDirectorDashboardTab();
+        }
+        return;
+      }
 
       switch (state.activeTab) {
-        case 'dashboard':
-          main.innerHTML = renderDirectorDashboardTab();
-          break;
         case 'sales':
-          main.innerHTML = renderSalesTab();
+          mainEl.innerHTML = renderSalesTab();
           break;
         case 'order':
-          main.innerHTML = renderOrderTab();
+          mainEl.innerHTML = renderOrderTab();
           break;
         case 'stock':
-          main.innerHTML = renderStockTab();
+          mainEl.innerHTML = renderStockTab();
           break;
         case 'debts':
-          main.innerHTML = renderDebtsTab();
+          mainEl.innerHTML = renderDebtsTab();
           break;
         case 'expense':
-          main.innerHTML = renderExpenseTab();
+          mainEl.innerHTML = renderExpenseTab();
           break;
         case 'settings':
-          main.innerHTML = renderSettingsTab();
+          mainEl.innerHTML = renderSettingsTab();
           break;
         default:
-          main.innerHTML = state.currentRole === 'DIRECTOR' ? renderDirectorDashboardTab() : renderSalesTab();
+          mainEl.innerHTML = renderSalesTab();
       }
     }
 
     function renderAll() {
-      normalizeTabForRole();
-      renderHeader();
-      renderBottomNav();
+      renderHeaderAndNav();
       renderContent();
+    }
+
+    function switchTab(tabId) {
+      const allowed = getVisibleTabsForRole(state.currentRole).map((t) => t.id);
+      if (!allowed.includes(tabId)) return;
+      state.activeTab = tabId;
+      shopDropdownOpen = false;
+      debtShopDropdownOpen = false;
+      saveState(state);
+      renderHeaderAndNav();
+      renderContent();
+      document.getElementById('main-content').scrollTop = 0;
     }
 
     document.getElementById('role-switcher-btn').addEventListener('click', openRoleModal);
 
-    document.addEventListener('click', (evt) => {
-      const box = document.getElementById('shop-combobox-container');
-      if (box && !box.contains(evt.target) && shopDropdownOpen) {
-        closeShopDropList();
+    document.addEventListener('click', (e) => {
+      const shopBox = document.getElementById('shop-combobox-container');
+      if (shopDropdownOpen && shopBox && !shopBox.contains(e.target)) {
+        shopDropdownOpen = false;
+        syncShopComboboxUI();
       }
-      const debtBox = document.getElementById('debt-shop-search-container');
-      if (debtBox && !debtBox.contains(evt.target) && debtShopDropdownOpen) {
+      const debtShopBox = document.getElementById('debt-shop-search-container');
+      if (debtShopDropdownOpen && debtShopBox && !debtShopBox.contains(e.target)) {
         debtShopDropdownOpen = false;
-        const dropEl = document.getElementById('debt-shop-drop-list');
-        const chevEl = document.getElementById('debt-shop-chevron');
-        if (dropEl) dropEl.classList.add('hidden');
-        if (chevEl) chevEl.classList.remove('rotate-180');
+        syncDebtShopSearchUI();
       }
     });
 
     // =========================================================================
-    // 10. PROGRESSIVE WEB APP (PWA) MANIFEST, ICON & SERVICE WORKER
+    // 10. PWA MANIFEST, SERVICE WORKER & INSTALL PROMPT SUPPORT
     // =========================================================================
-    let deferredInstallPrompt = null;
+    let deferredPwaPrompt = null;
 
-    function buildPwaSvgIconDataUri(size) {
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 192 192">
-          <defs>
-            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#0f766e"/>
-              <stop offset="100%" stop-color="#065f46"/>
-            </linearGradient>
-          </defs>
-          <rect width="192" height="192" rx="44" fill="url(#g)"/>
-          <path d="M96 34L152 66V130L96 162L40 130V66L96 34Z" fill="#ffffff" fill-opacity="0.16" stroke="#ecfdf5" stroke-width="7" stroke-linejoin="round"/>
-          <path d="M96 96L152 66M96 96V162M96 96L40 66M124 50L68 82" stroke="#ecfdf5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      `.trim();
-      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    function createAppIconDataUrl(size = 192) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#0f766e');
+      grad.addColorStop(1, '#047857');
+      ctx.fillStyle = grad;
+      const r = Math.round(size * 0.22);
+      ctx.beginPath();
+      ctx.roundRect(0, 0, size, size, r);
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = Math.max(4, Math.round(size * 0.045));
+      ctx.lineJoin = 'round';
+      const cx = size / 2;
+      const cy = size / 2 + size * 0.02;
+      const rad = size * 0.29;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const ang = (Math.PI / 3) * i - Math.PI / 2;
+        const px = cx + rad * Math.cos(ang);
+        const py = cy + rad * Math.sin(ang);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy + rad);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + rad * Math.cos(-Math.PI / 6), cy + rad * Math.sin(-Math.PI / 6));
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + rad * Math.cos((-5 * Math.PI) / 6), cy + rad * Math.sin((-5 * Math.PI) / 6));
+      ctx.stroke();
+
+      return canvas.toDataURL('image/png');
     }
 
-    function setupPwaSupport() {
-      const icon192 = buildPwaSvgIconDataUri(192);
-      const icon512 = buildPwaSvgIconDataUri(512);
-
-      const appleLink = document.getElementById('apple-touch-icon-link');
-      if (appleLink) appleLink.href = icon192;
-
-      const startUrl = window.location.protocol.startsWith('http') ? window.location.href : './';
-      const manifestObj = {
-        name: 'Savdo & Ombor — Mobil Savdo va Ombor Boshqaruvi',
-        short_name: 'Savdo & Ombor',
-        description: 'Agentlar, ombor qoldig\'i, qarzdorlik va Direktor boshqaruvi tizimi',
-        start_url: startUrl,
-        display: 'standalone',
-        orientation: 'portrait',
-        background_color: '#f8fafc',
-        theme_color: '#0f766e',
-        icons: [
-          { src: icon192, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
-          { src: icon512, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
-        ]
-      };
-
+    function setupPwaAssets() {
       try {
+        const icon192 = createAppIconDataUrl(192);
+        const icon512 = createAppIconDataUrl(512);
+        const appleIconLink = document.getElementById('apple-touch-icon-link');
+        if (appleIconLink) appleIconLink.href = icon192;
+
+        const manifestObj = {
+          name: 'Savdo & Ombor — Mobil Savdo va Ombor',
+          short_name: 'Savdo & Ombor',
+          description: 'Mobil savdo, ombor qoldig\'i, qarzlar va xarajatlar boshqaruvi',
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#0f766e',
+          theme_color: '#0f766e',
+          icons: [
+            { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
         const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
         const manifestUrl = URL.createObjectURL(manifestBlob);
         const manifestLink = document.getElementById('pwa-manifest-link');
         if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (e) {}
 
-      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-        const swCode = `
-          const CACHE_NAME = 'savdo-ombor-pwa-v1';
-          self.addEventListener('install', (e) => {
-            self.skipWaiting();
-            e.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.addAll([self.location.href]).catch(() => {}))
-            );
-          });
-          self.addEventListener('activate', (e) => {
-            e.waitUntil(self.clients.claim());
-          });
-          self.addEventListener('fetch', (e) => {
-            if (e.request.method !== 'GET') return;
-            e.respondWith(
-              fetch(e.request)
-                .then((res) => {
-                  const copy = res.clone();
-                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
-                  return res;
-                })
-                .catch(() => caches.match(e.request))
-            );
-          });
-        `;
-        try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          const swCode = `
+            const CACHE_NAME = 'savdo-ombor-pwa-v1';
+            self.addEventListener('install', (event) => {
+              self.skipWaiting();
+              event.waitUntil(
+                caches.open(CACHE_NAME).then((cache) => cache.addAll(['./']).catch(() => {}))
+              );
+            });
+            self.addEventListener('activate', (event) => {
+              event.waitUntil(
+                caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+              );
+              self.clients.claim();
+            });
+            self.addEventListener('fetch', (event) => {
+              if (event.request.method !== 'GET') return;
+              event.respondWith(
+                caches.match(event.request).then((cached) => cached || fetch(event.request).catch(() => cached))
+              );
+            });
+          `;
           const swBlob = new Blob([swCode], { type: 'application/javascript' });
           const swUrl = URL.createObjectURL(swBlob);
           navigator.serviceWorker.register(swUrl).catch(() => {});
-        } catch (e) {}
-      }
+        }
+      } catch (e) {}
     }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
-      deferredInstallPrompt = e;
+      deferredPwaPrompt = e;
     });
 
-    async function triggerPwaInstall() {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const choice = await deferredInstallPrompt.userChoice;
-        if (choice && choice.outcome === 'accepted') {
-          showToast('Ilova telefonga muvaffaqiyatli o\'rnatildi!');
-        }
-        deferredInstallPrompt = null;
+    function triggerPwaInstall() {
+      if (deferredPwaPrompt) {
+        deferredPwaPrompt.prompt();
+        deferredPwaPrompt.userChoice.then(() => {
+          deferredPwaPrompt = null;
+        });
         return;
       }
-      openActionModal(
-        '📲 Telefonga ilova qilib o\'rnatish',
-        `
-          <div class="space-y-2.5 text-xs text-slate-700 leading-relaxed">
-            <p class="font-bold text-slate-900">Android (Chrome):</p>
-            <p>1. Brauzerning o'ng yuqori burchagidagi <strong>⋮ (3 nuqta)</strong> menyusini bosing.</p>
-            <p>2. <strong>"Add to Home screen"</strong> yoki <strong>"Ilovani o'rnatish"</strong> bandini tanlang.</p>
-            <hr class="border-slate-100" />
-            <p class="font-bold text-slate-900">iPhone / iPad (Safari):</p>
-            <p>1. Pastki paneldagi <strong>Ulashish (Share ⬆️)</strong> tugmasini bosing.</p>
-            <p>2. <strong>"Add to Home Screen"</strong> tugmasini tanlang.</p>
-          </div>
-        `
-      );
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIos) {
+        showToast('Safari pastidagi "Ulashish (Share)" -> "Add to Home Screen" ni bosing', 'info');
+      } else {
+        showToast('Brauzer menyusidan (⋮) "Add to Home screen" / "Install app" ni tanlang', 'info');
+      }
     }
 
-    setupPwaSupport();
+    setupPwaAssets();
     renderAll();
+    connectCloudRealtime();
     if (hasCloudConfig()) {
-      connectCloudRealtime();
       pullStateFromCloud(false);
     }
   </script>

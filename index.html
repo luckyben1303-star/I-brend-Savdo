@@ -8249,6 +8249,184 @@
     }
   </script>
 <script>
+// === Dostavka profili, marshrut va yaqin do'konlar ===
+(() => {
+const ST = ['Yetkazilmagan', 'Yetkazilmoqda', 'Yetkazildi', 'Omborga qaytarildi'];
+const COLOR = ['bg-amber-100 text-amber-800', 'bg-sky-100 text-sky-800', 'bg-emerald-100 text-emerald-800', 'bg-rose-100 text-rose-800'];
+let myPos = null, openId = '', filter = '', query = '';
+const e = escapeHtml;
+const isD = () => state.currentRole === 'DOSTAVKA';
+const status = (o) => o.deliveryStatus || ST[0];
+const badge = (o) => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${COLOR[ST.indexOf(status(o))]}">${status(o)}</span>`;
+const agentOrders = () => state.orders.filter((o) => o.role === 'AGENT_1' || o.role === 'AGENT_2')
+  .sort((a, b) => `${a.deliveryDate || a.date} ${a.createdAt}`.localeCompare(`${b.deliveryDate || b.date} ${b.createdAt}`));
+const shopOf = (name) => state.shops.find((s) => s.name === name) || { name, address: '' };
+const dest = (s) => s.location ? `${s.location.lat},${s.location.lng}` : [s.name, s.address].filter(Boolean).join(', ');
+const km = (a, b) => {
+  const r = Math.PI / 180, x = (b.lat - a.lat) * r, y = (b.lng - a.lng) * r;
+  return 12742 * Math.asin(Math.sqrt(Math.sin(x / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(y / 2) ** 2));
+};
+const maps = (d, way) => window.open(`https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${encodeURIComponent(d)}${way ? `&waypoints=${encodeURIComponent(way)}` : ''}`, '_blank');
+const btn = (label, action, cls = 'bg-teal-700 text-white') => `<button type="button" onclick="${action}" class="px-3 py-2 rounded-xl text-xs font-bold ${cls}">${label}</button>`;
+const card = (title, body) => `<section class="material-card p-4 space-y-2.5"><h3 class="text-sm font-bold text-slate-900">${title}</h3>${body}</section>`;
+const empty = (t) => `<p class="text-xs text-slate-400 text-center py-3">${t}</p>`;
+
+const locate = (done) => {
+  if (!navigator.geolocation) return showToast('Lokatsiya qo\'llab-quvvatlanmaydi', 'error');
+  navigator.geolocation.getCurrentPosition(
+    (p) => { done({ lat: p.coords.latitude, lng: p.coords.longitude }); renderContent(); },
+    () => showToast('Lokatsiyaga ruxsat bering', 'error'), { enableHighAccuracy: true, timeout: 10000 });
+};
+// Eng yaqin nuqtadan boshlab ketma-ket tartiblash
+const route = () => {
+  let from = myPos; const left = state.shops.filter((s) => s.location), out = [];
+  while (from && left.length) {
+    left.sort((a, b) => km(from, a.location) - km(from, b.location));
+    const s = left.shift(); out.push(s); from = s.location;
+  }
+  return out;
+};
+
+const shopRow = (s, i) => `<div class="p-3 rounded-2xl border border-slate-200 flex justify-between gap-2 items-center">
+  <div><p class="text-xs font-bold">${i + 1}. ${e(s.name)}</p><p class="text-[11px] text-slate-500">${e(s.address || '')}${myPos && s.location ? ` • ${km(myPos, s.location).toFixed(1)} km` : ''}</p></div>
+  ${btn('🗺 Yo\'l', `dlGo('${s.id}')`, 'bg-slate-100 text-slate-700')}</div>`;
+
+const geoCards = () => {
+  const noLoc = state.shops.filter((s) => !s.location).length;
+  const note = noLoc ? `<p class="text-[11px] text-amber-700">Lokatsiyasi saqlanmagan do'konlar: ${noLoc}</p>` : '';
+  const near = state.shops.filter((s) => s.location && myPos).sort((a, b) => km(myPos, a.location) - km(myPos, b.location)).slice(0, 5);
+  const list = (arr) => arr.length ? arr.map(shopRow).join('') : empty(myPos ? 'Lokatsiyali do\'kon yo\'q' : 'Avval joylashuvni aniqlang');
+  const find = btn('📍 Joylashuvni aniqlash', 'dlLocate()');
+  return (state.currentRole === 'ADMIN' ? '' : card('🧭 Mening marshrutim', find + (myPos && route().length ? ' ' + btn('▶ Marshrutni boshlash', 'dlStartRoute()', 'bg-indigo-600 text-white') : '') + list(route()) + note))
+    + card('📍 Yaqin do\'konlar', find + list(near) + note);
+};
+
+const orderCard = (o) => {
+  const s = shopOf(o.shopName), st = status(o), open = openId === o.id;
+  const actions = [
+    st === ST[0] || st === ST[1] ? btn('🚚 Yetkazish', `dlDeliver('${o.id}')`) : '',
+    st === ST[1] ? btn('✅ Yetkazildi', `dlSet('${o.id}', 2)`, 'bg-emerald-600 text-white') : '',
+    st === ST[1] ? btn('↩ Omborga qaytarildi', `dlSet('${o.id}', 3)`, 'bg-rose-600 text-white') : '',
+    btn('🧾 Chek', `openOrderReceiptModal('${o.id}')`, 'bg-slate-100 text-slate-700'),
+    st !== ST[3] ? btn('✏️ Tahrirlash', `openEditOrderModal('${o.id}')`, 'bg-slate-100 text-slate-700') : '',
+    s.phone ? `<a href="tel:${e(s.phone.replace(/[^+\d]/g, ''))}" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100">📞 Qo'ng'iroq</a>` : '',
+    o.debtRemaining > 0 && st !== ST[3] ? btn('💵 Qarz to\'lovi', `openDebtPaymentModal('${o.id}')`, 'bg-amber-100 text-amber-800') : ''
+  ].join('');
+  return `<div class="p-3 rounded-2xl border border-slate-200 space-y-2">
+    <div onclick="dlOpen('${o.id}')" class="cursor-pointer space-y-1">
+      <div class="flex justify-between gap-2"><strong class="text-xs">${e(o.shopName)}</strong>${badge(o)}</div>
+      <p class="text-[11px] text-slate-500">#${e(o.id)} • ${e(o.createdAt || o.date)} • ${e(o.agentName)}</p>
+      <p class="text-[11px]">${o.items.map((it) => `${e(it.name)} × ${it.qty}`).join(', ')}</p>
+      <p class="text-xs font-extrabold">${formatSom(o.totalAmount)} • ${e(o.paymentType)}</p>
+    </div>
+    ${open ? `<div class="flex flex-wrap gap-1.5">${actions}</div>` : ''}</div>`;
+};
+
+const ordersView = () => {
+  const all = agentOrders(), list = all.filter((o) => !filter || status(o) === filter);
+  const cash = all.filter((o) => status(o) !== ST[3] && status(o) !== ST[2]).reduce((t, o) => t + (o.paymentType === 'Naqd' ? o.totalAmount : 0), 0);
+  const chips = ['', ...ST].map((v, i) => btn(`${v || 'Barchasi'} (${all.filter((o) => !v || status(o) === v).length})`, `dlFilter(${i - 1})`, filter === v ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700')).join('');
+  return card('🚚 Yetkazib berish buyurtmalari', `<div class="flex flex-wrap gap-1.5">${chips}</div>
+    <p class="text-[11px] text-slate-500">Yetkazishda olinadigan naqd: ${formatSom(cash)}</p>
+    ${list.length ? list.map(orderCard).join('') : empty('Buyurtmalar topilmadi.')}`);
+};
+
+const shopsView = () => card('🏪 Do\'konlar', `<input id="dl-search" value="${e(query)}" oninput="dlSearch(this.value)" placeholder="Do'kon qidirish..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold" /><div id="dl-shops" class="space-y-2">${shopList()}</div>`);
+const shopList = () => state.shops.filter((s) => normalizeUzText(`${s.name} ${s.address} ${s.phone}`).includes(normalizeUzText(query))).map((s) => {
+  const list = state.orders.filter((o) => o.shopName === s.name);
+  const debt = list.reduce((t, o) => t + (o.debtRemaining || 0), 0);
+  return `<div class="p-3 rounded-2xl border border-slate-200 space-y-1 text-[11px]">
+    <p class="text-xs font-bold">${e(s.name)}</p>
+    <p>📍 ${e(s.address || '—')}</p><p>📞 ${e(s.phone || '—')}</p>
+    <p>Lokatsiya: ${s.location ? `${s.location.lat}, ${s.location.lng}` : '—'}</p>
+    <p class="font-bold ${debt ? 'text-rose-700' : 'text-emerald-700'}">Qarzdorlik: ${formatSom(debt)}</p>
+    <p class="font-semibold">Oxirgi buyurtmalar:</p>
+    ${list.slice(0, 3).map((o) => `<p onclick="openOrderReceiptModal('${o.id}')" class="cursor-pointer">${e(o.date)} • ${formatSom(o.totalAmount)} ${badge(o)}</p>`).join('') || '<p>—</p>'}
+    <div class="flex flex-wrap gap-1.5">${btn('🗺 Yo\'l', `dlGo('${s.id}')`)}${btn('📌 Lokatsiyani saqlash', `dlSaveLoc('${s.id}')`, 'bg-slate-100 text-slate-700')}</div></div>`;
+}).join('') || empty('Do\'kon topilmadi');
+
+Object.assign(window, {
+  dlLocate: () => locate((p) => { myPos = p; }),
+  dlGo: (id) => maps(dest(state.shops.find((s) => s.id === id))),
+  dlStartRoute: () => { const r = route().slice(0, 10); if (r.length) maps(dest(r.pop()), r.map(dest).join('|')); },
+  dlOpen: (id) => { openId = openId === id ? '' : id; renderContent(); },
+  dlFilter: (i) => { filter = ST[i] || ''; renderContent(); },
+  dlSearch: (v) => { query = v; document.getElementById('dl-shops').innerHTML = shopList(); },
+  dlSaveLoc: (id) => locate((p) => {
+    const s = state.shops.find((x) => x.id === id);
+    if (s.location && !confirm('Eski lokatsiya almashtirilsinmi?')) return;
+    s.location = p; saveState(state); showToast('Lokatsiya saqlandi');
+  }),
+  dlDeliver: (id) => {
+    const o = state.orders.find((x) => x.id === id);
+    if (!isD() || !o) return;
+    maps(dest(shopOf(o.shopName)));
+    window.dlSet(id, 1);
+  },
+  dlSet: (id, i) => {
+    const o = state.orders.find((x) => x.id === id);
+    if (!isD() || !o || status(o) === ST[3]) return;
+    if (i === 3) {
+      if (!confirm('Mahsulotlar omborga qaytarilsinmi?')) return;
+      o.items.forEach((it) => {
+        const prod = state.products.find((p) => p.id === it.productId);
+        if (!prod) return;
+        prod.stock += it.qty;
+        state.stockLogs.unshift({ id: `log_${Date.now()}_${prod.id}`, date: getNowTimeStr(), type: 'KIRIM', productName: prod.name, qty: it.qty, note: `Dostavka: omborga qaytarildi #${o.id}` });
+      });
+    }
+    o.deliveryStatus = ST[i];
+    o.deliveryUpdatedAt = getNowTimeStr();
+    saveState(state); renderContent(); showToast(ST[i]);
+  }
+});
+
+const label = getRoleLabel, tabs = getVisibleTabsForRole, content = renderContent, header = renderHeader, normalize = normalizeTabForRole, modal = openRoleModal, del = deleteOrderAndRestoreStock;
+getRoleLabel = (r) => (r === 'DOSTAVKA' ? 'Dostavka' : label(r));
+getVisibleTabsForRole = (r) => {
+  if (r !== 'DOSTAVKA') return tabs(r);
+  const pick = (id) => NAV_TABS.find((t) => t.id === id);
+  return [pick('order'), { id: 'shops', label: 'Do\'konlar', icon: '<span class="text-lg leading-5">🏪</span>' }, pick('expense'), pick('settings')];
+};
+normalizeTabForRole = () => {
+  if (!isD()) return normalize();
+  if (!['order', 'shops', 'expense', 'settings'].includes(state.activeTab)) state.activeTab = 'order';
+};
+renderHeader = () => {
+  header();
+  if (!isD()) return;
+  document.getElementById('active-user-subtitle').textContent = 'Dostavka • Yetkazib berish';
+  document.getElementById('role-badge-text').textContent = 'Dostavka';
+};
+renderContent = () => {
+  normalizeTabForRole();
+  const main = document.getElementById('main-content');
+  if (isD()) {
+    const views = { order: ordersView, shops: shopsView, expense: renderExpenseTab, settings: () => renderAgentSettingsTab().replace('Agent Sozlamalari', 'Dostavka sozlamalari') };
+    main.innerHTML = views[state.activeTab]();
+    return;
+  }
+  content();
+  if (state.activeTab === 'sales' && state.currentRole !== 'DIRECTOR') main.insertAdjacentHTML('afterbegin', geoCards());
+  if (state.activeTab === 'stock' && state.currentRole === 'ADMIN') {
+    const logs = [...main.querySelectorAll('h3')].find((h) => h.textContent.includes('Kirim-chiqim harakatlari'));
+    const rows = agentOrders().reverse().map((o) => `<div class="flex justify-between gap-2 text-[11px] py-1.5 border-b border-slate-100"><span><strong>${e(o.shopName)}</strong> • #${e(o.id)} • ${formatSom(o.totalAmount)}<br>${e(o.deliveryUpdatedAt || o.createdAt || o.date)}</span><span>${badge(o)}</span></div>`).join('');
+    if (logs) logs.closest('section').insertAdjacentHTML('beforebegin', card('Buyurtma holati (Dostavka)', `<div class="max-h-72 overflow-y-auto">${rows || empty('Buyurtmalar topilmadi.')}</div>`));
+  }
+};
+openRoleModal = () => {
+  modal();
+  document.getElementById('role-options-list').insertAdjacentHTML('beforeend', `<button type="button" onclick="selectRole('DOSTAVKA')" class="w-full text-left p-3.5 rounded-2xl border ${isD() ? 'border-teal-600 bg-teal-50/70' : 'border-slate-200 bg-white'}"><span class="font-bold text-sm">🚚 Dostavka</span><p class="text-xs text-slate-500">Buyurtmalarni yetkazib berish, do'konlar, xarajat va sozlamalar</p></button>`);
+};
+deleteOrderAndRestoreStock = (id) => {
+  const o = state.orders.find((x) => x.id === id);
+  if (o && status(o) === ST[3]) return showToast('Qaytarilgan buyurtmani o\'chirib bo\'lmaydi', 'error');
+  del(id);
+};
+renderAll();
+})();
+</script>
+<script>
 // === Til qatlami (o'zbek / rus). Asosiy kod o'zgartirilmagan ===
 (() => {
 const KEY = 'app_lang';
@@ -8425,6 +8603,41 @@ Test chek yuborish=Отправить тестовый чек
 Umumiy baza=Общая база
 Zaxira nusxa=Резервная копия
 so'm=сум
+Dostavka=Доставка
+Dostavka sozlamalari=Настройки доставки
+Yetkazib berish=Доставка товаров
+Buyurtmalarni yetkazib berish, do'konlar, xarajat va sozlamalar=Доставка заказов, магазины, расходы и настройки
+Yetkazib berish buyurtmalari=Заказы на доставку
+Buyurtma holati (Dostavka)=Статус заказов (доставка)
+Yetkazilmagan=Не доставлен
+Yetkazilmoqda=Доставляется
+Yetkazildi=Доставлен
+Omborga qaytarildi=Возвращён на склад
+Yetkazish=Доставить
+Yetkazishda olinadigan naqd:=Наличные к получению:
+Mening marshrutim=Мой маршрут
+Marshrutni boshlash=Начать маршрут
+Yaqin do'konlar=Ближайшие магазины
+Joylashuvni aniqlash=Определить местоположение
+Avval joylashuvni aniqlang=Сначала определите местоположение
+Lokatsiyasi saqlanmagan do'konlar:=Магазины без локации:
+Lokatsiyali do'kon yo'q=Нет магазинов с локацией
+Lokatsiyani saqlash=Сохранить локацию
+Lokatsiya saqlandi=Локация сохранена
+Lokatsiya qo'llab-quvvatlanmaydi=Геолокация не поддерживается
+Lokatsiyaga ruxsat bering=Разрешите доступ к геолокации
+Eski lokatsiya almashtirilsinmi?=Заменить старую локацию?
+Lokatsiya:=Локация:
+Yo'l=Маршрут
+Qo'ng'iroq=Позвонить
+Qarz to'lovi=Оплата долга
+Do'konlar=Магазины
+Do'kon qidirish...=Поиск магазина...
+Do'kon topilmadi=Магазин не найден
+Oxirgi buyurtmalar:=Последние заказы:
+Mahsulotlar omborga qaytarilsinmi?=Вернуть товары на склад?
+Qaytarilgan buyurtmani o'chirib bo'lmaydi=Возвращённый заказ нельзя удалить
+Dostavka: omborga qaytarildi=Доставка: возврат на склад
 шт do'kon=шт магазинов
 Magazin yopiq=Магазин закрыт
 Do'kon yopiq=Магазин закрыт
@@ -8716,11 +8929,11 @@ const walk = (n) => {
     if (!p || /SCRIPT|STYLE|TEXTAREA/.test(p.tagName)) return;
     if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);
     const t = tr(n.nodeValue);
-    if (t !== n.nodeValue && t !== norm(n.nodeValue)) n.nodeValue = t;
+    if (t !== n.nodeValue && t !== norm(n.nodeValue)) { n.__uz = n.nodeValue; n.nodeValue = t; }
   } else if (n.nodeType === 1) {
     ['placeholder', 'title'].forEach((a) => {
       const v = n.getAttribute(a);
-      if (v && tr(v) !== v && tr(v) !== norm(v)) n.setAttribute(a, tr(v));
+      if (v && tr(v) !== v && tr(v) !== norm(v)) { n['__uz_' + a] = v; n.setAttribute(a, tr(v)); }
     });
     n.childNodes.forEach(walk);
   }
@@ -8733,13 +8946,32 @@ const addCard = () => {
   main.insertAdjacentHTML('afterbegin', `<section id="lang-card" class="material-card p-4 space-y-2.5">
     <h2 class="text-sm font-bold text-slate-900">🌐 Til / Язык</h2>
     <div class="grid grid-cols-2 gap-2">${btn('uz', "O'zbekcha")}${btn('ru', 'Русский')}</div></section>`);
-  main.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => {
-    try { localStorage.setItem(KEY, b.dataset.lang); location.reload(); }
-    catch (e) { showToast('Tilni saqlab bo\'lmadi', 'error'); }
-  });
+  main.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => setLang(b.dataset.lang));
 };
 
-if (lang === 'ru') {
+const restore = (n) => {
+  if (n.nodeType === 3 && n.__uz !== undefined) { n.nodeValue = n.__uz; delete n.__uz; }
+  if (n.nodeType !== 1) return;
+  ['placeholder', 'title'].forEach((a) => {
+    if (n['__uz_' + a] !== undefined) { n.setAttribute(a, n['__uz_' + a]); delete n['__uz_' + a]; }
+  });
+  n.childNodes.forEach(restore);
+};
+
+// Sahifa qayta yuklanmaydi: xotira bloklangan joyda ham til almashadi
+const setLang = (code) => {
+  restore(document.body);
+  lang = code;
+  document.documentElement.lang = code;
+  try { localStorage.setItem(KEY, code); } catch (e) {}
+  const card = document.getElementById('lang-card');
+  if (card) card.remove();
+  renderAll();
+  walk(document.body);
+  addCard();
+};
+
+{
   // Rasm (chek, PDF), Excel va Telegram matnlari
   ['fillText', 'measureText'].forEach((k) => {
     const orig = CanvasRenderingContext2D.prototype[k];
@@ -8757,7 +8989,7 @@ if (lang === 'ru') {
   buildTelegramReceiptMessage = (o) => tr(message(o));
   const ask = window.confirm.bind(window);
   window.confirm = (m) => ask(tr(m));
-  document.documentElement.lang = 'ru';
+  document.documentElement.lang = lang;
 }
 
 new MutationObserver((list) => {

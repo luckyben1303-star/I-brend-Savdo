@@ -14,6 +14,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1204,7 +1205,7 @@
             ctx.font = '600 10px Inter, Arial, sans-serif';
             r.forEach((cellVal, cIdx) => {
               const str = String(cellVal ?? '');
-              ctx.fillText(str.slice(0, 26), tableX + idx * cW + 6, y + 20);
+              ctx.fillText(str.slice(0, 26), tableX + cIdx * cW + 6, y + 20);
             });
             y += rowHeight;
           });
@@ -7105,35 +7106,99 @@
     }
 
     function exportReportPdf() {
+      if (!window.jspdf) {
+        showToast('PDF kutubxonasi yuklanmadi. Internetni tekshirib, sahifani yangilang.', 'error');
+        return;
+      }
       const rf = state.filters.reports;
       const built = buildReportHtmlTable(rf.tableType, rf.startDate, rf.endDate);
-      const printArea = document.getElementById('print-report-area');
-      printArea.innerHTML = `
-        <div style="font-family: Inter, Arial, sans-serif; color: #0f172a; padding: 12px;">
-          <div style="background: linear-gradient(135deg, #0f766e 0%, #115e59 100%); color: #ffffff; padding: 16px 20px; border-radius: 14px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
-            <div>
-              <div style="font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #a7f3d0;">SAVDO &amp; OMBOR • RASMIY MOLIYAVIY HISOBOT</div>
-              <h2 style="font-size: 18px; font-weight: 800; margin: 4px 0 0 0;">${escapeHtml(built.title)}</h2>
-            </div>
-            <div style="text-align: right; font-size: 11px; color: #ecfdf5;">
-              <div><strong>Davr:</strong> ${escapeHtml(rf.startDate || 'Boshidan')} — ${escapeHtml(rf.endDate || 'Bugungacha')}</div>
-              <div style="margin-top: 2px;"><strong>Sana/Vaqt:</strong> ${escapeHtml(getNowTimeStr())}</div>
-            </div>
-          </div>
-          <div style="border: 1.5px solid #0d9488; border-radius: 12px; overflow: hidden;">
-            ${built.html}
-          </div>
-          <div style="margin-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #64748b;">
-            <span>Tayyorladi: ${escapeHtml(getRoleLabel(state.currentRole))}</span>
-            <span>Savdo &amp; Ombor avtomatlashtirilgan boshqaruv tizimi</span>
-          </div>
-        </div>
-      `;
-      printArea.classList.remove('hidden');
-      setTimeout(() => {
-        window.print();
-        printArea.classList.add('hidden');
-      }, 150);
+      // A4 albom: sahifa rasm sifatida chiziladi, shuning uchun har qanday harf to'g'ri chiqadi
+      const W = 1684, H = 1190, M = 40, LINE = 22;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      const font = (bold) => `${bold ? 700 : 400} 17px Inter, Arial, sans-serif`;
+      const all = [built.headers, ...built.rows, built.footerRow];
+
+      ctx.font = font(true);
+      const natural = built.headers.map((_, c) => Math.min(260, Math.max(...all.map((r) => ctx.measureText(String(r[c] ?? '')).width)) + 16));
+      const ratio = (W - M * 2) / natural.reduce((a, b) => a + b, 0);
+      const widths = natural.map((w) => w * ratio);
+
+      const wrap = (text, max) => {
+        const lines = [];
+        let line = '';
+        String(text ?? '').split(' ').forEach((word) => {
+          const test = line ? `${line} ${word}` : word;
+          if (ctx.measureText(test).width <= max) { line = test; return; }
+          if (line) lines.push(line);
+          line = '';
+          for (const ch of word) {
+            if (line && ctx.measureText(line + ch).width > max) { lines.push(line); line = ''; }
+            line += ch;
+          }
+        });
+        lines.push(line);
+        return lines;
+      };
+
+      const pdf = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+      let y = 0, page = 0;
+
+      const drawRow = (cells, bg, color, bold) => {
+        ctx.font = font(bold);
+        const lines = cells.map((v, c) => wrap(v, widths[c] - 12));
+        const h = Math.max(...lines.map((l) => l.length)) * LINE + 12;
+        let x = M;
+        lines.forEach((l, c) => {
+          ctx.fillStyle = bg;
+          ctx.fillRect(x, y, widths[c], h);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.strokeRect(x, y, widths[c], h);
+          const value = String(cells[c]);
+          ctx.fillStyle = value === 'Qarzi bor' ? '#be123c' : value === "Qarzi to'langan" ? '#047857' : color;
+          l.forEach((t, i) => ctx.fillText(t, x + 6, y + 23 + i * LINE));
+          x += widths[c];
+        });
+        y += h;
+      };
+
+      const flush = () => {
+        if (page > 1) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 842, 595);
+      };
+
+      const newPage = () => {
+        page += 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#0f766e';
+        ctx.font = '800 28px Inter, Arial, sans-serif';
+        ctx.fillText(built.title, M, 55);
+        ctx.fillStyle = '#64748b';
+        ctx.font = font(false);
+        ctx.fillText(`Davr: ${rf.startDate || 'Boshidan'} — ${rf.endDate || 'Bugungacha'} | ${getNowTimeStr()} | ${page}-sahifa`, M, 88);
+        y = 110;
+        drawRow(built.headers, '#115e59', '#ffffff', true);
+      };
+
+      try {
+        newPage();
+        [...built.rows, built.footerRow].forEach((row, i) => {
+          const isFooter = i === built.rows.length;
+          ctx.font = font(isFooter);
+          const h = Math.max(...row.map((v, c) => wrap(v, widths[c] - 12).length)) * LINE + 12;
+          if (y + h > H - M) { flush(); newPage(); }
+          drawRow(row, isFooter ? '#d1fae5' : i % 2 ? '#f8fafc' : '#ffffff', '#0f172a', isFooter);
+        });
+        flush();
+        pdf.save(`Savdo_Ombor_${built.sheetName}_${getTodayStr()}.pdf`);
+        showToast('PDF fayl yuklab olindi!');
+      } catch (err) {
+        showToast('PDF yaratishda xatolik yuz berdi', 'error');
+        console.error(err);
+      }
     }
 
     // =========================================================================
@@ -8183,5 +8248,525 @@
       pullStateFromCloud(false);
     }
   </script>
+<script>
+// === Til qatlami (o'zbek / rus). Asosiy kod o'zgartirilmagan ===
+(() => {
+const KEY = 'app_lang';
+let lang = 'uz';
+try { lang = localStorage.getItem(KEY) || 'uz'; } catch (e) {}
+const D = `Sozlamalar=Настройки
+Buyurtma=Заказ
+Ombor=Склад
+Qarzlar=Долги
+Xarajat=Расход
+Hisobot=Отчёт
+Sotuv=Продажи
+Sotuvlar va Foyda=Продажи и прибыль
+Yuklanmoqda...=Загрузка...
+Profil=Профиль
+Profilni almashtirish=Сменить профиль
+Foydalanuvchi profilini tanlash=Выбор профиля
+Direktor, ADMIN (Supervayzer) yoki Agent sifatida kiring=Войдите как директор, админ или агент
+Direktor=Директор
+Supervayzer=Супервайзер
+Agent=Агент
+Davom etish uchun maxsus kirish parolini kiriting.=Введите пароль для входа.
+Kirish paroli=Пароль
+Parolni kiriting...=Введите пароль...
+Profilga kirish=Войти в профиль
+Kunlik=День
+Haftalik=Неделя
+Oylik=Месяц
+Yillik=Год
+Barchasi=Все
+Sana=Дата
+Boshlanish sanasi=Дата начала
+Tugash sanasi=Дата окончания
+Filtr tozalandi=Фильтр очищен
+Filtrni tozalash=Очистить фильтр
+Tozalash=Очистить
+Saqlash=Сохранить
+Tahrirlash=Изменить
+Tahrir=Изменить
+O'chirish=Удалить
+Yopish=Закрыть
+Tanlash=Выбрать
+Qidirish=Поиск
+Izoh (ixtiyoriy)=Комментарий (необязательно)
+Izoh=Комментарий
+Naqd=Наличные
+Qarz=Долг
+To'lov turi=Тип оплаты
+To'lov usuli=Способ оплаты
+Do'kon=Магазин
+Do'kon nomi=Название магазина
+Barcha do'konlar=Все магазины
+Barcha agentlar=Все агенты
+Do'konlar=Магазины
+Magazinlar=Магазины
+Mahsulot=Товар
+Mahsulot nomi=Название товара
+Mahsulotlar katalogi=Каталог товаров
+Mahsulot qo'shish=Добавить товар
+Mahsulotni tanlang=Выберите товар
+Mahsulot topilmadi=Товар не найден
+Mahsulotni qidirish va tanlash=Поиск и выбор товара
+Mahsulot nomini yozing...=Введите название товара...
+Mahsulot qidirish=Поиск товара
+Ro'yxatdan mahsulotni tanlang!=Выберите товар из списка!
+Miqdori=Количество
+Summasi=Сумма
+Foydasi=Прибыль
+Tannarxi=Себестоимость
+Tannarx=Себестоимость
+Sotuv narxi=Цена продажи
+Sotuv qiymati=Стоимость продажи
+Qoldiq=Остаток
+Qoldiq holati=Состояние остатка
+Ombor Qoldiqlari=Остатки склада
+Ombor Qoldig'i=Остаток склада
+Ombor tannarx qiymati=Себестоимость склада
+Har bir sotuvdan keyin avtomatik kamayadi=Уменьшается после каждой продажи
+Kirim=Приход
+Chiqim=Расход товара
+Faqat Kirim=Только приход
+Faqat Chiqim=Только расход
+Kirim-chiqim harakatlari=Движение товаров
+Harakat turi=Тип движения
+Omborga mahsulot kirim qilish=Приход товара на склад
+Ombordan mahsulot chiqim qilish=Списание товара со склада
+Kirimni tasdiqlash=Подтвердить приход
+Chiqimni tasdiqlash=Подтвердить расход
+Kirim narxi (1 birlik, so'm)=Цена прихода (за единицу)
+Kirim qilinayotgan miqdor=Количество прихода
+Jami yuk summasi=Сумма товара
+Yuk yetkazib beruvchi=Поставщик
+Yetkazib beruvchi=Поставщик
+Yetkazib beruvchiga qarz=Долг поставщику
+Yetkazib beruvchiga to'lov turi=Тип оплаты поставщику
+Kirim sanasi=Дата прихода
+Jami Sotuv=Всего продаж
+Jami sotuv=Всего продаж
+Jami xarajat=Всего расходов
+Jami summa=Общая сумма
+Jami=Всего
+JAMI=ИТОГО
+Yalpi Foyda=Валовая прибыль
+Yalpi foyda=Валовая прибыль
+Sof Foyda=Чистая прибыль
+Foyda=Прибыль
+Xarajatlar=Расходы
+Harajatlar=Расходы
+Qilgan harajati=Расходы агента
+Buyurtmalar=Заказы
+Buyurtma sanasi=Дата заказа
+Yetkazib berish sanasi=Дата доставки
+Yetkazilgan sana=Дата доставки
+Chek raqami=Номер чека
+Chek=Чек
+Savatcha=Корзина
+Savatcha bo'sh.=Корзина пуста.
+Buyurtmani tasdiqlash va chek chiqarish=Подтвердить заказ и создать чек
+Yangi buyurtma yaratish=Новый заказ
+Yangi do'kon=Новый магазин
+Buyurtmalar tarixi va cheklar=История заказов и чеки
+Buyurtmalar topilmadi.=Заказы не найдены.
+Tashrif turi=Тип визита
+Foto hisobot=Фотоотчёт
+Qarzdorlik=Задолженность
+Jami Yuk=Сумма товара
+To'langan=Оплачено
+To'langan summa=Оплаченная сумма
+Qolgan Qarz=Остаток долга
+Do'kon holati=Статус магазина
+Qarzi bor=Есть долг
+Qarzi to'langan=Долг оплачен
+Mijozlar Qarzdorligi=Долги клиентов
+Qarzni so'ndirish (To'lov kiritish)=Погасить долг
+Qarzni to'lash=Оплатить долг
+To'lovni saqlash=Сохранить платёж
+Kunlik Xarajat Kiritish=Добавить расход
+Xarajat turi=Тип расхода
+Summa (so'm)=Сумма
+Xarajatni saqlash=Сохранить расход
+Kategoriya=Категория
+Yoqilg'i=Топливо
+Tushlik=Обед
+Transport / Yo'l kira=Транспорт
+Boshqa xarajat=Другой расход
+Xodim / Agent=Сотрудник / Агент
+Ma'lumot yo'q=Нет данных
+Sotuvlar topilmadi=Продажи не найдены
+Foyda va Zarar jadvali=Таблица прибылей и убытков
+Foyda va Zarar Jadvali=Таблица прибылей и убытков
+Mahsulot sotuvlari jadvali=Продажи товаров
+Mahsulot Sotuvlar Jadvali=Продажи товаров
+Agentlar kesimida jadval=Таблица по агентам
+Agentlar Kesimida Sotuv Jadvali=Продажи по агентам
+Qarzdorliklar jadvali=Таблица долгов
+Qarzdorliklar Jadvali=Таблица долгов
+Ombor qoldiqlari jadvali=Таблица остатков
+Ombor Qoldiqlari Jadvali=Таблица остатков
+Hisobot va Excel / PDF Eksport=Отчёты и экспорт Excel / PDF
+Jadval turini tanlang=Выберите тип таблицы
+PDF yuklash=Скачать PDF
+Davr=Период
+Muddat (Filtr)=Период (фильтр)
+Asosiy Moliyaviy Ko'rsatkichlar=Основные финансовые показатели
+Sozlamalar va Ma'lumotlar=Настройки и данные
+Agent Sozlamalari=Настройки агента
+Profil kirish parollari=Пароли профилей
+Parollarni yangilash=Обновить пароли
+Agentlar nomini sozlash=Имена агентов
+Agent ismlarini saqlash=Сохранить имена
+Ilovani telefonga o'rnatish=Установить приложение
+Telegram Kanaliga Avtomatik Chek=Авточек в Telegram-канал
+Test chek yuborish=Отправить тестовый чек
+Umumiy baza=Общая база
+Zaxira nusxa=Резервная копия
+so'm=сум
+шт do'kon=шт магазинов
+Magazin yopiq=Магазин закрыт
+Do'kon yopiq=Магазин закрыт
+Harajatlar ro'yxati=Список расходов
+Расходы ro'yxati=Список расходов
+Qarzni to'lash=Оплата долга
+Долг to'lash=Оплата долга
+Foyda, Zarar, Sotuv va Xarajatlar Diagrammasi=Диаграмма прибыли, убытка, продаж и расходов
+Прибыль, Zarar, Продажи va Расходы Diagrammasi=Диаграмма прибыли, убытка, продаж и расходов
+Buyurtma berish, tashrif hisoboti, qarzlar, xarajat kiritish, shaxsiy sotuvlar va sozlamalar=Заказы, отчёты о визитах, долги, расходы, личные продажи и настройки
+Parol bilan kiriladi • Barcha sotuvlar, sof foyda, qarzlar, ombor kirim-chiqimi, hisobotlar va sozlamalar=Вход по паролю • Все продажи, чистая прибыль, долги, движение склада, отчёты и настройки
+Parol bilan kiriladi • Yagona boshqaruv dashboard: kunlik, haftalik, oylik, yillik foyda-zarar, xarajatlar, qarzlar, ombor qoldig'i=Вход по паролю • Единая панель: прибыль и убытки за день, неделю, месяц, год, расходы, долги, остатки склада
+Direktor boshqaruv paneli=Панель директора
+Rahbar=Руководитель
+ADMIN (Supervayzer) profili parol bilan himoyalangan.=Профиль админа защищён паролем.
+profiliga o'tildi=— профиль открыт
+profiliga kirish=— вход в профиль
+Barcha ko'rsatkichlar=Все показатели
+Shaxsiy sotuv=Личные продажи
+Agent ismi=Имя агента
+ismi=— имя
+paroli=— пароль
+Direktor va ADMIN (Supervayzer) profillariga kirish parollarini o'zgartirish=Изменение паролей директора и админа
+Parol kamida 4 ta belgidan iborat bo=Пароль: минимум 4 символа
+ADMIN va Direktor parollari saqlandi!=Пароли сохранены!
+Agent ismlari yangilandi=Имена агентов обновлены
+Offline=Офлайн
+O'chiq=Выключено
+Ulanmagan=Не подключено
+Dashboard=Панель
+Filtr=Фильтр
+Agent filtri=Фильтр по агенту
+Tanlangan muddat bo'yicha=За выбранный период
+Tanlangan muddatda sotilgan:=Продано за период:
+Davrdagi Qarz=Долг за период
+Sotuv, sof foyda/zarar, harajatlar va qarzdorlik bo'yicha alohida tahlil=Анализ продаж, прибыли/убытка, расходов и долгов
+Sotuv hajmi=Объём продаж
+Keltirgan foyda=Принесённая прибыль
+Agentlar sotuvi, foydasi va harajatlari=Продажи, прибыль и расходы агентов
+Agentlar samaradorligi uchun alohida vaqt filtri=Фильтр периода для эффективности агентов
+Eng ko'p sotgan mahsulotlari:=Самые продаваемые товары:
+To'lov turlari bo'yicha tushum=Выручка по типам оплаты
+To'lov turlari ulushi diagrammasi=Диаграмма долей типов оплаты
+Naqd, Click va qarzga sotuvlarning alohida muddat filtri=Фильтр периода: наличные, Click и долг
+Naqd tushum=Выручка наличными
+Click tushum=Выручка Click
+Qarzga berilgan=Отпущено в долг
+Qarzga savdo=Продажи в долг
+Ustama daromad=Наценка
+Foyda, Zarar, Sotuv va Xarajat Diagrammasi=Диаграмма прибыли, убытка, продаж и расходов
+Sotuv, Foyda, Harajat va Sof Natija Diagrammasi=Диаграмма продаж, прибыли, расходов и результата
+Ustunli diagramma=Столбчатая диаграмма
+Qarzdorliklar ro'yxati=Список долгов
+Harajatlar ro'yxati=Список расходов
+Ombor qoldiqlari monitoringi=Мониторинг остатков склада
+Kam qolganlar:=Заканчиваются:
+Qiymati:=Стоимость:
+Sof foyda:=Чистая прибыль:
+foyda=прибыль
+Sof foyda=Чистая прибыль
+Summa:=Сумма:
+birlik mahsulot=ед. товара
+xarajat yozuvi=записей расходов
+xarajat=расход
+buyurtma=заказ
+yozuv=записей
+pozitsiya=позиций
+xil mahsulot omborda mavjud=видов товара на складе
+xil=видов
+mahsulot=товаров
+Yetkazish:=Доставка:
+Narx:=Цена:
+Sotilgan yuklar ro'yxati=Список проданных товаров
+Tanlangan filtr bo'yicha qarzlar topilmadi.=По фильтру долги не найдены.
+Tanlangan filtr bo'yicha sotuvlar topilmadi.=По фильтру продажи не найдены.
+Tanlangan filtr bo'yicha xarajatlar topilmadi.=По фильтру расходы не найдены.
+Ushbu muddatda mahsulot sotuvi qayd etilmagan.=За период продаж нет.
+Ushbu muddatda qarzdorliklar mavjud emas.=За период долгов нет.
+Ushbu muddatda harajatlar topilmadi.=За период расходов нет.
+Agentlarning joriy hududi (Live GPS)=Местоположение агентов (Live GPS)
+Agentlar ilovadan foydalanayotgan hudud va koordinatalar=Район и координаты агентов
+GPS Kuzatuv=GPS-контроль
+GPS lokatsiya faol...=GPS активен...
+Hali lokatsiya yuborilmagan (agent ilovaga kirganda avtomatik aniqlanadi)=Локация ещё не получена (определится при входе агента)
+Xarita=Карта
+Do'konga tashrif va GPS nazorat=Визит в магазин и GPS-контроль
+Agentlarning do'konlarga tashrif hisobotlari=Отчёты о визитах агентов
+Mening tashrif hisobotlarim=Мои отчёты о визитах
+Telefonga ilova (PWA) shaklida o'rnatish=Установка как приложения (PWA)
+PWA o'rnatish, bulutli sinxronlash va zaxira nusxa=Установка, облачная синхронизация и резервная копия
+PWA Ready=PWA готово
+Bosh ekranga alohida ilova ikonkasi va to'liq ekran rejimida o'rnatish=Значок на главном экране и полноэкранный режим
+Agar avtomatik oyna chiqmasa: Android Chrome'da=Если окно не появилось: в Android Chrome
+Bosh ekranga qo'shish=Добавить на главный экран
+; iPhone Safari'da=; в iPhone Safari
+Ulashish=Поделиться
+tugmasini bosing.=нажмите.
+Agent va Admin supervayzer buyurtmalari cheki kanalga avtomatik tushadi=Чеки заказов агентов и админа отправляются в канал
+Buyurtma tasdiqlanganda chekni Telegram kanaliga avtomatik yuborish=Отправлять чек в Telegram при подтверждении заказа
+Chekni ilovadagidek PNG rasm ko'rinishida yuborish=Отправлять чек картинкой PNG
+Telegram Kanal ID yoki @username=ID Telegram-канала или @username
+yoki @savdo_cheklar=или @savdo_cheklar
+Oxirgi yuborilgan chek vaqti:=Последний отправленный чек:
+Eslatma: Botni Telegram kanalingizga=Примечание: добавьте бота в канал как
+Administrator=Администратор
+sifatida qo'shing va xabar/rasm yuborish huquqini bering.=и дайте право отправлять сообщения и фото.
+Telegram chek yuborish, zaxira nusxa va umumiy baza sozlamalari=Настройки чеков, копий и общей базы
+2 ta agent va supervayzer uchun real vaqtda umumiy ombor va savdo=Общий склад и продажи в реальном времени
+шт agent va supervayzer uchun real vaqtda umumiy ombor va savdo=агента и супервайзер: общий склад и продажи онлайн
+Umumiy bulutli bazani faollashtirish=Включить общую облачную базу
+Umumiy ish maydoni kodi (Workspace ID)=Код рабочего пространства (Workspace ID)
+Oxirgi sinxronlash vaqti:=Последняя синхронизация:
+Yuborish=Отправить
+Tortish=Загрузить
+Zaxira nusxa (Offline localStorage)=Резервная копия (localStorage)
+JSON zaxira=Копия JSON
+CSV hisobot=Отчёт CSV
+JSON fayldan tiklash=Восстановить из JSON
+Ilova VPS serversiz ishlaydi. Ma'lumotlarni JSON yoki CSV (Excel) fayl sifatida yuklab olishingiz mumkin.=Приложение работает без VPS. Данные можно скачать в JSON или CSV (Excel).
+Admin uchun chiroyli rangli jadvallar va fayl yuklash=Цветные таблицы и выгрузка файлов
+Do'konni tahrirlash=Изменить магазин
+Mahsulotni tahrirlash=Изменить товар
+Yangi mahsulot qo'shish=Новый товар
+Yangi do'kon (magazin) qo'shish=Новый магазин
+Yangi yuk yetkazib beruvchi qo'shish=Новый поставщик
+Yuk yetkazib beruvchini tahrirlash=Изменить поставщика
+Yuk yetkazib beruvchi qarzini to'lash=Оплата поставщику
+Qarzni to'lash=Оплата долга
+Do'konni saqlash=Сохранить магазин
+Mahsulotni saqlash=Сохранить товар
+Yetkazib beruvchini saqlash=Сохранить поставщика
+O'zgarishlarni saqlash=Сохранить изменения
+Do'kon rasmi (ixtiyoriy)=Фото магазина (необязательно)
+Do'kon rasmi=Фото магазина
+Mahsulot rasmi (ixtiyoriy)=Фото товара (необязательно)
+Mahsulot rasmini o'zgartirish=Изменить фото товара
+Fayldan yuklash=Загрузить из файла
+Kamera orqali=С камеры
+Xotiradan tanlash=Выбрать из памяти
+Do'kon qo'shilganda hozirgi GPS hudud koordinatasi avtomatik biriktiriladi.=Текущие GPS-координаты добавятся автоматически.
+Boshlang'ich ombor soni=Начальный остаток
+Boshlang'ich ombor qabuli=Начальный приход на склад
+Ombor qoldig'i (dona / karobka)=Остаток (шт / коробок)
+Sotish narxi (min:=Цена продажи (мин:
+Sotish narxi=Цена продажи
+Nomi=Название
+Manzil / Hudud=Адрес / район
+Manzil=Адрес
+Shahar, tuman, mo'ljal...=Город, район, ориентир...
+Ko'cha, uy raqami...=Улица, номер дома...
+Telefon raqami=Номер телефона
+Masalan:=Например:
+4 ta karobka Qurut va 2 ta karobka Kukuruz qo'shing.=добавьте 4 коробки курта и 2 коробки кукурузы.
+4 шт karobka Qurut va 2 шт karobka Kukuruz qo'shing.=добавьте 4 коробки курта и 2 коробки кукурузы.
+Brak yoki namuna uchun=брак или образец
+Ertaga tushdan keyin kelish kerak...=прийти завтра после обеда...
+Gaz quyish=заправка газом
+Yangi partiya keldi=поступила новая партия
+Yangi nom sifatida saqlanadi:=будет сохранено как новое:
+Mos yetkazib beruvchi topilmadi.=Поставщик не найден.
+Mos qarzdor magazin topilmadi.=Магазин-должник не найден.
+Mos magazin topilmadi. Kiritilgan nom ishlatiladi:=Магазин не найден. Будет использовано:
+Mos mahsulot topilmadi.=Товар не найден.
+Tashrif turini belgilang (avtomatik saqlanadi):=Укажите тип визита (сохраняется сразу):
+Variantni tanlang=выберите вариант
+Magazin egasi yo'q=Нет владельца
+Magazin yopiq=Магазин закрыт
+Do'kon yopiq=Магазин закрыт
+Assortiment yetarli emas=Недостаточный ассортимент
+Tovar bor (yetarli)=Товар есть (достаточно)
+Mahsulot bor (yetarli)=Товар есть (достаточно)
+Narx ma'qul kelmadi=Не устроила цена
+Keyingi tashrifga qoldirildi=Перенесено на следующий визит
+Qo'shimcha izoh (ixtiyoriy)=Комментарий (необязательно)
+Foto hisobot (ixtiyoriy)=Фотоотчёт (необязательно)
+Foto hisobotni saqlash=Сохранить фотоотчёт
+Buyurtma sanasi (Tashrif)=Дата заказа (визит)
+Magazin harflarini kiriting yoki ro'yxatdan tanlang...=Введите название или выберите из списка...
+Magazin nomini kiriting (masalan: Oqtepa, Baraka)...=Название магазина (напр.: Oqtepa, Baraka)...
+Do'kon nomini tanlang yoki kiriting...=Выберите или введите магазин...
+Do'kon (Magazin)=Магазин
+Mijozning avvalgi to'lanmagan qarzi:=Прошлый долг клиента:
+Ro'yxatni ochish/yopish=Открыть/закрыть список
+Ro'yxatni ochish=Открыть список
+Mahsulot nomi bo'yicha qidirish=Поиск по названию товара
+Mahsulot harflarini kiriting (masalan: qurut, yog', blok)...=Введите название (напр.: qurut, yog')...
+Eng yaqin takliflar:=Ближайшие варианты:
+Standart narx=Стандартная цена
+Savatchaga qo'shish=Добавить в корзину
+Savatcha tozalandi=Корзина очищена
+Hozirda omborda sotish uchun mahsulot qolmagan (0 ta).=На складе нет товара для продажи.
+Omborga kirim qilinganda mahsulotlar shu yerda avtomatik ko'rinadi.=После прихода товары появятся здесь.
+Tahrirlash / O'zgartirish=Изменить
+Chekni ko'rish=Открыть чек
+Chekni o'chirish=Удалить чек
+Kanalga rasm yuborish=Отправить фото в канал
+Rasmni yuklash=Скачать картинку
+Xarid qilingan mahsulotlar:=Купленные товары:
+Buyurtma / To'lov:=Заказ / оплата:
+Ushbu buyurtmadan qolgan qarz:=Долг по этому заказу:
+Avvalgi qolib ketgan eski qarz:=Старый долг:
+Do'konning jami umumiy qarzi:=Общий долг магазина:
+Mahsulot narxlari va miqdorini tahrirlash:=Изменить цены и количество:
+1 dona/karobka narxi (so'm)=Цена за штуку/коробку
+Qarzlar va qisman to'lovlar nazorati=Долги и частичные оплаты
+Qarzdor magazinni qidirish=Поиск должника
+Holati=Статус
+To'lanmagan qarzlar=Неоплаченные долги
+To'liq yopilgan=Полностью погашено
+Qolgan umumiy qarz=Общий остаток долга
+Qolgan qarz summasi:=Остаток долга:
+Jami yuk:=Сумма товара:
+To'lov tarixi:=История оплат:
+To'lov kiritish=внести платёж
+Naqd pul=Наличные
+Click o'tkazma=Перевод Click
+Kiritilgan xarajat foydadan avtomatik ayriladi=Расход автоматически вычитается из прибыли
+Xarajatlarni filtrlash=Фильтр расходов
+Xarajat summasini kiriting!=Введите сумму расхода!
+Yetkazib beruvchilar bazasi, kirim tarixi va hisob-kitoblar=Поставщики, история приходов и расчёты
+Hozircha yuk yetkazib beruvchilar qo'shilmagan.=Поставщиков пока нет.
+Yetkazib beruvchi / Zavod / Firma nomi=Поставщик / завод / фирма
+Yetkazib beruvchi nomini yozing yoki tanlang...=Введите или выберите поставщика...
+qidirish va tanlash=поиск и выбор
+Naqd to'langan=Оплачено наличными
+Click to'langan=Оплачено Click
+Qarzimiz=Наш долг
+Hozirgi qarzimiz:=Наш текущий долг:
+To'lanayotgan summa (so'm)=Сумма оплаты
+To'lovni tasdiqlash=Подтвердить оплату
+Kirim qilingan mahsulotlar tarixi=История приходов
+Hali kirim tarixi mavjud emas.=Приходов ещё нет.
+Qarz to'lovlari tarixi:=История оплат долга:
+Tarix=История
+Qarz to'lovi...=Оплата долга...
+Jami qoldiq miqdori=Общий остаток
+Mahsulot turlari=Видов товара
+Kam qolgan=Заканчивается
+Tugagan=Закончился
+Kam=Мало
+Miqdori (karobka / blok / dona)=Количество (коробки / блоки / штуки)
+maks:=макс:
+Test chek rasmi Telegram kanaliga yuborildi!=Тестовый чек отправлен!
+Hisobot rasmi tayyorlanmoqda...=Готовится изображение отчёта...
+Hisobot rasmi Telegram kanaliga yuborildi!=Отчёт отправлен в Telegram!
+Telegramga yuborishda xatolik:=Ошибка отправки в Telegram:
+Chek rasmi tayyorlanmoqda...=Готовится чек...
+Chek rasmi (PNG) yuklab olindi!=Чек скачан!
+Chek rasmini yuklashda xatolik=Ошибка скачивания чека
+Avval Bot Token va Kanal ID ni kiriting!=Сначала введите Bot Token и ID канала!
+Telegram Bot Token va Kanal ID ni kiriting!=Введите Bot Token и ID канала!
+Joriy lokatsiya aniqlanmoqda...=Определяется локация...
+Xotirada saqlashda xatolik!=Ошибка сохранения!
+Buyurtma sanasi:=Дата заказа:
+Yetkazib berish sanasi:=Дата доставки:
+Joriy buyurtma summasi:=Сумма заказа:
+To'langan summa:=Оплачено:
+Ushbu buyurtma qarzi:=Долг по заказу:
+Avvalgi eski qarz:=Прошлый долг:
+Do'konning umumiy qarzi:=Общий долг магазина:
+Mahsulotlar:=Товары:
+Do'kon:=Магазин:
+Manzil:=Адрес:
+Telefon:=Телефон:
+To'lov usuli:=Оплата:
+Xaridingiz uchun rahmat!=Спасибо за покупку!
+Savdo & Ombor tizimi=система «Продажи и склад»
+ELEKTRON CHEK=ЭЛЕКТРОННЫЙ ЧЕК
+HISOBOT JADVALI=ТАБЛИЦА ОТЧЁТА
+Vaqt:=Время:
+JSON zaxira fayli yuklab olindi=Копия JSON скачана
+Zaxira nusxa muvaffaqiyatli tiklandi!=Копия восстановлена!
+CSV hisobot yuklab olindi=CSV скачан
+Zamonaviy rangli Excel (.xlsx) jadvali yuklab olindi!=Excel-таблица скачана!
+Jadval yuklab olindi!=Таблица скачана!
+PDF fayl yuklab olindi!=PDF скачан!
+PDF yaratishda xatolik yuz berdi=Ошибка создания PDF
+PDF kutubxonasi yuklanmadi. Internetni tekshirib, sahifani yangilang.=PDF-библиотека не загрузилась. Проверьте интернет и обновите страницу.`;
+const norm = (s) => s.replace(/[’‘ʻʼ]/g, "'");
+const map = new Map(D.split('\n').map((l) => { const i = l.lastIndexOf('='); return [l.slice(0, i), l.slice(i + 1)]; }));
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const re = new RegExp("(?<![A-Za-z'])(" + [...map.keys()].sort((a, b) => b.length - a.length).map((k) => esc(k).replace(/ /g, '\\s+')).join('|') + ")(?![A-Za-z'])", 'g');
+const tr = (v) => (lang === 'ru' && typeof v === 'string')
+  ? norm(v).replace(re, (m) => map.get(m.replace(/\s+/g, ' '))).replace(/(\d) ta(?![A-Za-z'])/g, '$1 шт') : v;
+
+const walk = (n) => {
+  if (n.nodeType === 3) {
+    const p = n.parentElement;
+    if (!p || /SCRIPT|STYLE|TEXTAREA/.test(p.tagName)) return;
+    if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);
+    const t = tr(n.nodeValue);
+    if (t !== norm(n.nodeValue)) n.nodeValue = t;
+  } else if (n.nodeType === 1) {
+    ['placeholder', 'title'].forEach((a) => {
+      const v = n.getAttribute(a);
+      if (v && tr(v) !== norm(v)) n.setAttribute(a, tr(v));
+    });
+    n.childNodes.forEach(walk);
+  }
+};
+
+const addCard = () => {
+  const main = document.getElementById('main-content');
+  if (!main || state.activeTab !== 'settings' || document.getElementById('lang-card')) return;
+  const btn = (code, label) => `<button type="button" data-lang="${code}" class="py-2.5 rounded-xl text-xs font-bold ${lang === code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'}">${label}</button>`;
+  main.insertAdjacentHTML('afterbegin', `<section id="lang-card" class="material-card p-4 space-y-2.5">
+    <h2 class="text-sm font-bold text-slate-900">🌐 Til / Язык</h2>
+    <div class="grid grid-cols-2 gap-2">${btn('uz', "O'zbekcha")}${btn('ru', 'Русский')}</div></section>`);
+  main.querySelectorAll('[data-lang]').forEach((b) => b.onclick = () => {
+    try { localStorage.setItem(KEY, b.dataset.lang); location.reload(); }
+    catch (e) { showToast('Tilni saqlab bo\'lmadi', 'error'); }
+  });
+};
+
+if (lang === 'ru') {
+  // Rasm (chek, PDF), Excel va Telegram matnlari
+  ['fillText', 'measureText'].forEach((k) => {
+    const orig = CanvasRenderingContext2D.prototype[k];
+    CanvasRenderingContext2D.prototype[k] = function (text, ...rest) { return orig.call(this, tr(text), ...rest); };
+  });
+  const report = buildReportHtmlTable;
+  buildReportHtmlTable = (...args) => {
+    const b = report(...args);
+    const cell = (v) => (/^Qarzi /.test(v) ? v : tr(v));
+    const headers = b.headers.map(tr), rows = b.rows.map((r) => r.map(cell)), footerRow = b.footerRow.map(tr);
+    return { ...b, title: tr(b.title), headers, rows, footerRow, aoa: [headers, ...rows, footerRow] };
+  };
+  const caption = buildTelegramReceiptCaption, message = buildTelegramReceiptMessage;
+  buildTelegramReceiptCaption = (o) => tr(caption(o));
+  buildTelegramReceiptMessage = (o) => tr(message(o));
+  const ask = window.confirm.bind(window);
+  window.confirm = (m) => ask(tr(m));
+  document.documentElement.lang = 'ru';
+}
+
+new MutationObserver((list) => {
+  list.forEach((m) => (m.type === 'childList' ? m.addedNodes.forEach(walk) : walk(m.target)));
+  addCard();
+}).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
+walk(document.body);
+addCard();
+})();
+</script>
 </body>
 </html>

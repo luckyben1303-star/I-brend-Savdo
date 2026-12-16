@@ -8716,11 +8716,11 @@ const walk = (n) => {
     if (!p || /SCRIPT|STYLE|TEXTAREA/.test(p.tagName)) return;
     if (p.tagName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', p.value);
     const t = tr(n.nodeValue);
-    if (t !== norm(n.nodeValue)) n.nodeValue = t;
+    if (t !== n.nodeValue && t !== norm(n.nodeValue)) n.nodeValue = t;
   } else if (n.nodeType === 1) {
     ['placeholder', 'title'].forEach((a) => {
       const v = n.getAttribute(a);
-      if (v && tr(v) !== norm(v)) n.setAttribute(a, tr(v));
+      if (v && tr(v) !== v && tr(v) !== norm(v)) n.setAttribute(a, tr(v));
     });
     n.childNodes.forEach(walk);
   }

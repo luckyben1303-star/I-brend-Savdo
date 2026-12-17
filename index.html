@@ -8258,7 +8258,21 @@ const e = escapeHtml;
 const isD = () => state.currentRole === 'DOSTAVKA';
 const status = (o) => o.deliveryStatus || ST[0];
 const badge = (o) => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${COLOR[ST.indexOf(status(o))]}">${status(o)}</span>`;
-const agentOrders = () => state.orders.filter((o) => o.role === 'AGENT_1' || o.role === 'AGENT_2')
+const returned = () => state.returnedOrders || [];
+const everyOrder = () => [...state.orders, ...returned()];
+// Qaytarilgan buyurtma sotuv va qarz hisobidan chiqarilib, alohida saqlanadi
+const sweep = () => {
+  const back = state.orders.filter((o) => o.deliveryStatus === ST[3]);
+  if (!back.length) return;
+  back.forEach((o) => state.orders.forEach((x) => {
+    if (x.shopName === o.shopName && x.previousDebtSnapshot > 0 && String(x.createdAt) > String(o.createdAt))
+      x.previousDebtSnapshot = Math.max(0, x.previousDebtSnapshot - (o.debtRemaining || 0));
+  }));
+  state.returnedOrders = [...back, ...returned()];
+  state.orders = state.orders.filter((o) => o.deliveryStatus !== ST[3]);
+  saveState(state);
+};
+const agentOrders = () => everyOrder().filter((o) => o.role === 'AGENT_1' || o.role === 'AGENT_2')
   .sort((a, b) => `${a.deliveryDate || a.date} ${a.createdAt}`.localeCompare(`${b.deliveryDate || b.date} ${b.createdAt}`));
 const shopOf = (name) => state.shops.find((s) => s.name === name) || { name, address: '' };
 const dest = (s) => s.location ? `${s.location.lat},${s.location.lng}` : [s.name, s.address].filter(Boolean).join(', ');
@@ -8307,7 +8321,7 @@ const orderCard = (o) => {
     st === ST[0] || st === ST[1] ? btn('🚚 Yetkazish', `dlDeliver('${o.id}')`) : '',
     st === ST[1] ? btn('✅ Yetkazildi', `dlSet('${o.id}', 2)`, 'bg-emerald-600 text-white') : '',
     st === ST[1] ? btn('↩ Omborga qaytarildi', `dlSet('${o.id}', 3)`, 'bg-rose-600 text-white') : '',
-    btn('🧾 Chek', `openOrderReceiptModal('${o.id}')`, 'bg-slate-100 text-slate-700'),
+    st !== ST[3] ? btn('🧾 Chek', `openOrderReceiptModal('${o.id}')`, 'bg-slate-100 text-slate-700') : '',
     st !== ST[3] ? btn('✏️ Tahrirlash', `openEditOrderModal('${o.id}')`, 'bg-slate-100 text-slate-700') : '',
     s.phone ? `<a href="tel:${e(s.phone.replace(/[^+\d]/g, ''))}" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100">📞 Qo'ng'iroq</a>` : '',
     o.debtRemaining > 0 && st !== ST[3] ? btn('💵 Qarz to\'lovi', `openDebtPaymentModal('${o.id}')`, 'bg-amber-100 text-amber-800') : ''
@@ -8333,8 +8347,8 @@ const ordersView = () => {
 
 const shopsView = () => card('🏪 Do\'konlar', `<input id="dl-search" value="${e(query)}" oninput="dlSearch(this.value)" placeholder="Do'kon qidirish..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold" /><div id="dl-shops" class="space-y-2">${shopList()}</div>`);
 const shopList = () => state.shops.filter((s) => normalizeUzText(`${s.name} ${s.address} ${s.phone}`).includes(normalizeUzText(query))).map((s) => {
-  const list = state.orders.filter((o) => o.shopName === s.name);
-  const debt = list.reduce((t, o) => t + (o.debtRemaining || 0), 0);
+  const list = everyOrder().filter((o) => o.shopName === s.name).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  const debt = list.reduce((t, o) => t + (status(o) === ST[3] ? 0 : o.debtRemaining || 0), 0);
   return `<div class="p-3 rounded-2xl border border-slate-200 space-y-1 text-[11px]">
     <p class="text-xs font-bold">${e(s.name)}</p>
     <p>📍 ${e(s.address || '—')}</p><p>📞 ${e(s.phone || '—')}</p>
@@ -8367,7 +8381,7 @@ Object.assign(window, {
     const o = state.orders.find((x) => x.id === id);
     if (!isD() || !o || status(o) === ST[3]) return;
     if (i === 3) {
-      if (!confirm('Mahsulotlar omborga qaytarilsinmi?')) return;
+      if (!confirm('Mahsulotlar omborga qaytarilib, buyurtma sotuv va qarzdan chiqarilsinmi?')) return;
       o.items.forEach((it) => {
         const prod = state.products.find((p) => p.id === it.productId);
         if (!prod) return;
@@ -8377,7 +8391,7 @@ Object.assign(window, {
     }
     o.deliveryStatus = ST[i];
     o.deliveryUpdatedAt = getNowTimeStr();
-    saveState(state); renderContent(); showToast(ST[i]);
+    sweep(); saveState(state); renderContent(); showToast(ST[i]);
   }
 });
 
@@ -8399,6 +8413,7 @@ renderHeader = () => {
   document.getElementById('role-badge-text').textContent = 'Dostavka';
 };
 renderContent = () => {
+  sweep();
   normalizeTabForRole();
   const main = document.getElementById('main-content');
   if (isD()) {
@@ -8423,6 +8438,17 @@ deleteOrderAndRestoreStock = (id) => {
   if (o && status(o) === ST[3]) return showToast('Qaytarilgan buyurtmani o\'chirib bo\'lmaydi', 'error');
   del(id);
 };
+const payload = buildSharedPayload, merge = mergeRemoteSharedData;
+buildSharedPayload = (src) => ({ ...payload(src), returnedOrders: src.returnedOrders || [] });
+mergeRemoteSharedData = (remote) => {
+  const changed = merge(remote);
+  if (changed && Array.isArray(remote.returnedOrders)) { state.returnedOrders = remote.returnedOrders; saveState(state); }
+  return changed;
+};
+// Yuqoridagi profil tugmasi eski funksiyaga bog'langan edi: yangisiga qayta bog'lanadi
+const roleBtn = document.getElementById('role-switcher-btn');
+roleBtn.removeEventListener('click', modal);
+roleBtn.addEventListener('click', openRoleModal);
 renderAll();
 })();
 </script>
@@ -8604,6 +8630,7 @@ Umumiy baza=Общая база
 Zaxira nusxa=Резервная копия
 so'm=сум
 Dostavka=Доставка
+Mahsulotlar omborga qaytarilib, buyurtma sotuv va qarzdan chiqarilsinmi?=Вернуть товары на склад и исключить заказ из продаж и долгов?
 Dostavka sozlamalari=Настройки доставки
 Yetkazib berish=Доставка товаров
 Buyurtmalarni yetkazib berish, do'konlar, xarajat va sozlamalar=Доставка заказов, магазины, расходы и настройки

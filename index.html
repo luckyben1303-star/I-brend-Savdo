@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#1d46c2" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Savdo & Ombor" />
+  <meta name="apple-mobile-web-app-title" content="Tezda" />
   <link id="pwa-manifest-link" rel="manifest" href="" />
   <link id="apple-touch-icon-link" rel="apple-touch-icon" href="" />
-  <title>Savdo &amp; Ombor — Mobil Savdo, Ombor va Direktor Boshqaruvi</title>
+  <title>Tezda — Mobil Savdo, Ombor va Direktor Boshqaruvi</title>
   <script src="https://cdn.tailwindcss.com"></script>
+<script>const C=tailwind.colors;tailwind.config={theme:{extend:{colors:{teal:C.blue,emerald:C.blue,green:C.blue,indigo:C.indigo}}}}</script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -91,12 +92,12 @@
       background: #ffffff;
     }
     .excel-grid-table th {
-      background: linear-gradient(180deg, #0f766e 0%, #115e59 100%);
+      background: linear-gradient(180deg, #1d46c2 0%, #101a3d 100%);
       color: #ffffff;
       font-weight: 700;
       text-align: left;
       padding: 8px 10px;
-      border: 1px solid #0d9488;
+      border: 1px solid #2457e6;
       white-space: nowrap;
     }
     .excel-grid-table td {
@@ -112,7 +113,7 @@
       background-color: #f0fdfa;
     }
     .excel-grid-table tfoot td {
-      background-color: #ecfdf5;
+      background-color: #eef4ff;
       color: #064e3b;
       font-weight: 800;
       border: 1px solid #6ee7b7;
@@ -156,6 +157,34 @@
       }
     }
   </style>
+<style id="ui2">
+body{background:#f4f6fb!important;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+header{background:linear-gradient(135deg,#101a3d,#1d46c2 60%,#4f83ff)!important;border:0!important;border-radius:0 0 22px 22px;box-shadow:0 10px 24px -14px rgba(16,26,61,.8)}
+main section,main .bg-white.rounded-2xl,main .bg-white.rounded-xl{border-radius:18px!important;border-color:#e8eaf3!important;box-shadow:0 8px 24px -18px rgba(30,27,75,.35)!important}
+[class*="text-[9px]"],[class*="text-[10px]"],[class*="text-[11px]"]{font-size:12px!important}
+.text-xs{font-size:13.5px!important;line-height:1.45!important}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{font-size:16px!important;border-radius:12px!important;min-height:44px}
+input:focus,select:focus,textarea:focus{outline:0!important;box-shadow:0 0 0 4px rgba(47,107,255,.2)!important}
+button{transition:transform .12s}button:active{transform:scale(.96)}
+main button{min-height:36px}
+nav button{min-height:54px;border-radius:16px!important}
+#help2{background:#dbe7ff;color:#101a3d;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;margin-bottom:12px}
+</style>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzJmNmJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFiMmE4ZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTI4IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTE1MCAxNDBINDA0IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMTggMTQwTDIyOCAyOTJIMzA2TDIzMiA0MjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZDQzYiIgc3Ryb2tlLXdpZHRoPSI1NiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI0NEgxNzhNMTEyIDMyMEgxNjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLW9wYWNpdHk9Ii43IiBzdHJva2Utd2lkdGg9IjMwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="><link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzJmNmJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFiMmE4ZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTI4IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTE1MCAxNDBINDA0IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMTggMTQwTDIyOCAyOTJIMzA2TDIzMiA0MjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZDQzYiIgc3Ryb2tlLXdpZHRoPSI1NiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI0NEgxNzhNMTEyIDMyMEgxNjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLW9wYWNpdHk9Ii43IiBzdHJva2Utd2lkdGg9IjMwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=">
+<style>header{background:linear-gradient(135deg,#101a3d,#2f6bff)!important;border-bottom:3px solid #2f6bff!important}</style>
+<style id="ui3">
+body{background:#f3f5fb!important;color:#111936}
+header{background:linear-gradient(135deg,#1b2a8f,#2f6bff)!important;border:0!important;border-radius:0 0 28px 28px!important;padding-bottom:16px!important;box-shadow:0 16px 30px -18px rgba(27,42,143,.8)!important}
+main section,main .bg-white.rounded-2xl,main .bg-white.rounded-xl{border:0!important;border-radius:24px!important;box-shadow:0 2px 4px rgba(16,26,61,.04),0 18px 36px -24px rgba(16,26,61,.35)!important}
+main .grid>div.rounded-2xl,main .grid>div.rounded-xl{border-width:0!important;border-radius:20px!important}
+main button{border-radius:14px}
+input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{border-radius:16px!important;background:#f7f9ff}
+#help2{background:#fff;color:#1d46c2;border-left:4px solid #ffd43b;border-radius:14px;box-shadow:0 10px 24px -18px rgba(16,26,61,.4)}
+#bottom-nav{margin:0 10px 10px;border:0!important;border-radius:26px;padding:6px!important;box-shadow:0 14px 34px -14px rgba(16,26,61,.45)!important}
+#bottom-nav button{border-radius:20px!important}
+#bottom-nav button[class*="text-teal"],#bottom-nav button[class*="bg-teal"]{background:#2f6bff!important;color:#fff!important}
+#bottom-nav button[class*="text-teal"] *,#bottom-nav button[class*="bg-teal"] *{color:#fff!important;background:transparent!important}
+</style>
 </head>
 <body>
   <div id="app" class="android-shell">
@@ -171,7 +200,7 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-1.5">
-              <h1 class="text-base font-bold tracking-tight truncate">Savdo &amp; Ombor</h1>
+              <h1 class="text-base font-bold tracking-tight truncate">Tezda</h1>
               <span id="cloud-status-badge" class="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/30">
                 Offline
               </span>
@@ -384,15 +413,19 @@
       const period = (flt && flt.period) || 'daily';
 
       if (period === 'daily') {
-        return { start: today, end: today, label: `Kunlik (${today})` };
+        return { start: today, end: today, label: `Bugun (${today})` };
+      }
+      if (period === 'yesterday') {
+        const y = getDateOffsetStr(1);
+        return { start: y, end: y, label: `Kecha (${y})` };
       }
       if (period === 'weekly') {
         const start = getDateOffsetStr(6);
-        return { start, end: today, label: `Haftalik (${start} — ${today})` };
+        return { start, end: today, label: `Hafta (${start} — ${today})` };
       }
       if (period === 'monthly') {
         const start = getMonthStartStr();
-        return { start, end: today, label: `Oylik (${start} — ${today})` };
+        return { start, end: today, label: `Oy (${start} — ${today})` };
       }
       if (period === 'yearly') {
         const start = getYearStartStr();
@@ -402,7 +435,7 @@
       const rawStart = (flt && flt.startDate) || today;
       const rawEnd = (flt && flt.endDate) || rawStart;
       const fixed = sanitizeDateRangePair(rawStart, rawEnd);
-      return { start: fixed.start, end: fixed.end, label: `Muddat (${fixed.start} — ${fixed.end})` };
+      return { start: fixed.start, end: fixed.end, label: `📅 (${fixed.start} — ${fixed.end})` };
     }
 
     function isDateInRange(dateStr, range) {
@@ -979,7 +1012,7 @@
           let y = 38;
 
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#0f766e';
+          ctx.fillStyle = '#1d46c2';
           ctx.font = '800 10.5px Inter, Arial, sans-serif';
           ctx.fillText('SAVDO & OMBOR • ELEKTRON CHEK', W / 2, y);
 
@@ -1032,7 +1065,7 @@
           if (shopObj && shopObj.address) {
             drawRow('Manzil:', shopObj.address, '#475569', '500 11.5px Inter, Arial, sans-serif');
           }
-          drawRow('Buyurtma / To\'lov:', `${ord.date} • ${ord.paymentType}`, '#115e59', '700 12px Inter, Arial, sans-serif');
+          drawRow('Buyurtma / To\'lov:', `${ord.date} • ${ord.paymentType}`, '#101a3d', '700 12px Inter, Arial, sans-serif');
           if (ord.deliveryDate) {
             drawRow('Yetkazib berish sanasi:', ord.deliveryDate, '#0369a1', '700 12px Inter, Arial, sans-serif');
           }
@@ -1085,7 +1118,7 @@
           };
 
           drawSummaryRow('Joriy buyurtma summasi:', formatSom(ord.totalAmount), '#475569', '#0f172a', '800 14px Inter, Arial, sans-serif');
-          drawSummaryRow('To\'langan summa:', formatSom(ord.paidAmount || 0), '#64748b', '#047857', '700 12.5px Inter, Arial, sans-serif');
+          drawSummaryRow('To\'langan summa:', formatSom(ord.paidAmount || 0), '#64748b', '#1d46c2', '700 12.5px Inter, Arial, sans-serif');
           if (currentOrderDebt > 0) {
             drawSummaryRow('Ushbu buyurtmadan qolgan qarz:', formatSom(currentOrderDebt), '#64748b', '#b45309', '700 12.5px Inter, Arial, sans-serif');
           }
@@ -1127,7 +1160,7 @@
           ctx.textAlign = 'center';
           ctx.fillStyle = '#94a3b8';
           ctx.font = '600 10.5px Inter, Arial, sans-serif';
-          ctx.fillText('Xaridingiz uchun rahmat! • Savdo & Ombor tizimi', W / 2, y);
+          ctx.fillText('Xaridingiz uchun rahmat! • Tezda tizimi', W / 2, y);
 
           canvas.toBlob((blob) => {
             if (blob) resolve(blob);
@@ -1167,7 +1200,7 @@
           ctx.stroke();
 
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#0f766e';
+          ctx.fillStyle = '#1d46c2';
           ctx.font = '800 11px Inter, Arial, sans-serif';
           ctx.fillText('SAVDO & OMBOR • HISOBOT JADVALI', padX, 34);
 
@@ -1184,7 +1217,7 @@
           const cW = tableW / colCount;
           let y = 88;
 
-          ctx.fillStyle = '#0f766e';
+          ctx.fillStyle = '#1d46c2';
           ctx.fillRect(tableX, y, tableW, rowHeight);
           ctx.fillStyle = '#ffffff';
           ctx.font = '700 10.5px Inter, Arial, sans-serif';
@@ -1211,7 +1244,7 @@
           });
 
           if (footerRow && footerRow.length) {
-            ctx.fillStyle = '#ecfdf5';
+            ctx.fillStyle = '#eef4ff';
             ctx.fillRect(tableX, y, tableW, rowHeight);
             ctx.strokeStyle = '#a7f3d0';
             ctx.lineWidth = 1;
@@ -1443,7 +1476,7 @@
         const formData = new FormData();
         formData.append('chat_id', chatId);
         formData.append('photo', pngBlob, 'test_chek.png');
-        formData.append('caption', `✅ <b>Savdo & Ombor</b> ilovasi Telegram kanaliga muvaffaqiyatli ulandi!\n📅 Vaqt: ${getNowTimeStr()}`);
+        formData.append('caption', `✅ <b>Tezda</b> ilovasi Telegram kanaliga muvaffaqiyatli ulandi!\n📅 Vaqt: ${getNowTimeStr()}`);
         formData.append('parse_mode', 'HTML');
 
         const res = await fetch(`https://api.telegram.org/bot${encodeURIComponent(token)}/sendPhoto`, {
@@ -1796,6 +1829,8 @@
         flt.startDate = today;
         flt.endDate = today;
         flt.date = today;
+      } else if (period === 'yesterday') {
+        flt.startDate = flt.endDate = flt.date = getDateOffsetStr(1);
       } else if (period === 'weekly') {
         flt.startDate = getDateOffsetStr(6);
         flt.endDate = today;
@@ -1828,6 +1863,8 @@
       if (period === 'daily') {
         activeStart = flt.date || today;
         activeEnd = flt.date || today;
+      } else if (period === 'yesterday') {
+        activeStart = activeEnd = getDateOffsetStr(1);
       } else if (period === 'weekly') {
         activeStart = getDateOffsetStr(6);
         activeEnd = today;
@@ -1847,11 +1884,7 @@
       }
 
       const items = [
-        { id: 'daily', label: 'Kunlik' },
-        { id: 'weekly', label: 'Haftalik' },
-        { id: 'monthly', label: 'Oylik' },
-        { id: 'yearly', label: 'Yillik' },
-        { id: 'custom', label: 'Sana' }
+        { id: 'daily', label: 'Bugun' }, { id: 'yesterday', label: 'Kecha' }, { id: 'weekly', label: 'Hafta' }, { id: 'monthly', label: 'Oy' }, { id: 'custom', label: '📅' }
       ];
       if (includeAll) {
         items.push({ id: 'all', label: 'Barchasi' });
@@ -1914,6 +1947,7 @@
         const d = flt.date || today;
         return dateStr === d;
       }
+      if (period === 'yesterday') return dateStr === getDateOffsetStr(1);
       if (period === 'weekly') {
         start = getDateOffsetStr(6);
         end = today;
@@ -2370,6 +2404,8 @@
       if (period === 'daily') {
         flt.startDate = today;
         flt.endDate = today;
+      } else if (period === 'yesterday') {
+        flt.startDate = flt.endDate = getDateOffsetStr(1);
       } else if (period === 'weekly') {
         flt.startDate = getDateOffsetStr(6);
         flt.endDate = today;
@@ -2408,11 +2444,7 @@
       const range = getRangeForFilter(flt);
       const showAgent = Boolean(options.showAgent);
       const periods = [
-        { id: 'daily', label: 'Kunlik' },
-        { id: 'weekly', label: 'Haftalik' },
-        { id: 'monthly', label: 'Oylik' },
-        { id: 'yearly', label: 'Yillik' },
-        { id: 'custom', label: 'Muddat (Filtr)' }
+        { id: 'daily', label: 'Bugun' }, { id: 'yesterday', label: 'Kecha' }, { id: 'weekly', label: 'Hafta' }, { id: 'monthly', label: 'Oy' }, { id: 'custom', label: '📅' }
       ];
 
       return `
@@ -2999,13 +3031,14 @@
 
       const today = getTodayStr();
       const periodLabelMap = {
-        daily: `Kunlik (${f.date || today})`,
-        weekly: `Haftalik (${getDateOffsetStr(6)} — ${today})`,
-        monthly: `Oylik (${getMonthStartStr()} — ${today})`,
+        daily: `Bugun (${f.date || today})`,
+        yesterday: `Kecha (${getDateOffsetStr(1)})`,
+        weekly: `Hafta (${getDateOffsetStr(6)} — ${today})`,
+        monthly: `Oy (${getMonthStartStr()} — ${today})`,
         yearly: `Yillik (${getYearStartStr()} — ${today})`,
-        custom: `Muddat (${f.startDate || ''} — ${f.endDate || ''})`
+        custom: `📅 (${f.startDate || ''} — ${f.endDate || ''})`
       };
-      const currentPeriodText = periodLabelMap[f.period || 'daily'] || `Kunlik (${f.date || today})`;
+      const currentPeriodText = periodLabelMap[f.period || 'daily'] || `Bugun (${f.date || today})`;
 
       return `
         <section class="material-card p-4 space-y-3">
@@ -3355,6 +3388,7 @@
       const ord = state.orders.find((o) => o.id === orderId);
       if (!ord) return;
 
+      if ((state.returnedOrders || []).some((r) => r === ord.id || r.id === ord.id)) return showToast('Qaytarilgan buyurtmani tahrirlab bo\'lmaydi', 'error');
       const newDate = document.getElementById('edit-ord-date').value || ord.date;
       const newDeliveryDate = document.getElementById('edit-ord-delivery-date').value || newDate;
       const newPayment = document.getElementById('edit-ord-payment').value;
@@ -3614,7 +3648,7 @@
       return `
         <div class="rounded-2xl border-2 border-dashed border-slate-300 bg-white p-4 space-y-3 shadow-sm">
           <div class="text-center border-b border-dashed border-slate-200 pb-2.5 space-y-0.5">
-            <p class="text-[10px] font-extrabold uppercase tracking-widest text-teal-700">Savdo &amp; Ombor • Elektron Chek</p>
+            <p class="text-[10px] font-extrabold uppercase tracking-widest text-teal-700">Tezda • Elektron Chek</p>
             <h4 class="text-sm font-extrabold text-slate-900">Chek #${escapeHtml(ord.id)}</h4>
             <p class="text-[11px] text-slate-500">${escapeHtml(ord.createdAt || ord.date)} • ${escapeHtml(ord.agentName)}</p>
           </div>
@@ -3790,7 +3824,7 @@
       if (state.draftOrder && state.draftOrder.productImages && state.draftOrder.productImages[prod.id]) {
         return state.draftOrder.productImages[prod.id];
       }
-      const colors = ['#0f766e', '#0369a1', '#b45309', '#be123c', '#4338ca', '#15803d'];
+      const colors = ['#1d46c2', '#0369a1', '#b45309', '#be123c', '#1d46c2', '#1d46c2'];
       let hash = 0;
       const key = String(prod.id || prod.name || 'p');
       for (let i = 0; i < key.length; i++) hash = ((hash << 5) - hash) + key.charCodeAt(i);
@@ -4842,7 +4876,7 @@
       });
 
       const isDebt = draft.paymentType === 'Qarz';
-      const newOrderId = `ord_${Date.now().toString().slice(-6)}`;
+      const newOrderId = `ord_${Date.now().toString().slice(-6)}${Math.random().toString(36).slice(2, 4)}`;
       const orderDate = draft.date || getTodayStr();
       const deliveryDate = draft.deliveryDate || orderDate;
       const orderRecord = {
@@ -5899,7 +5933,7 @@
         return `
           <button
             type="button"
-            onclick="selectDebtShopFromDropList('${escapeHtml(shop.name)}')"
+            onclick="selectDebtShopFromDropList(decodeURIComponent('${encodeURIComponent(shop.name).replace(/'/g, '%27')}'))"
             class="w-full text-left px-3 py-2.5 hover:bg-amber-50/80 active:bg-amber-100 transition flex items-center justify-between gap-2 ${
               isSelected ? 'bg-amber-50/70' : ''
             }"
@@ -6210,13 +6244,14 @@
 
       const today = getTodayStr();
       const periodLabelMap = {
-        daily: `Kunlik (${f.date || today})`,
-        weekly: `Haftalik (${getDateOffsetStr(6)} — ${today})`,
-        monthly: `Oylik (${getMonthStartStr()} — ${today})`,
+        daily: `Bugun (${f.date || today})`,
+        yesterday: `Kecha (${getDateOffsetStr(1)})`,
+        weekly: `Hafta (${getDateOffsetStr(6)} — ${today})`,
+        monthly: `Oy (${getMonthStartStr()} — ${today})`,
         yearly: `Yillik (${getYearStartStr()} — ${today})`,
-        custom: `Muddat (${f.startDate || ''} — ${f.endDate || ''})`
+        custom: `📅 (${f.startDate || ''} — ${f.endDate || ''})`
       };
-      const currentPeriodText = periodLabelMap[f.period || 'daily'] || `Kunlik (${f.date || today})`;
+      const currentPeriodText = periodLabelMap[f.period || 'daily'] || `Bugun (${f.date || today})`;
 
       return `
         <section class="material-card p-4 space-y-3">
@@ -6743,7 +6778,7 @@
                   <td>${formatSom(o.totalAmount)}</td>
                   <td class="text-emerald-700 font-semibold">${formatSom(o.paidAmount)}</td>
                   <td class="text-rose-700 font-extrabold">${formatSom(o.debtRemaining)}</td>
-                  <td style="color: ${o.debtRemaining > 0 ? '#be123c' : '#047857'}; font-weight: 800;">${debtStatus(o)}</td>
+                  <td style="color: ${o.debtRemaining > 0 ? '#be123c' : '#1d46c2'}; font-weight: 800;">${debtStatus(o)}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -7157,7 +7192,7 @@
           ctx.strokeStyle = '#cbd5e1';
           ctx.strokeRect(x, y, widths[c], h);
           const value = String(cells[c]);
-          ctx.fillStyle = value === 'Qarzi bor' ? '#be123c' : value === "Qarzi to'langan" ? '#047857' : color;
+          ctx.fillStyle = value === 'Qarzi bor' ? '#be123c' : value === "Qarzi to'langan" ? '#1d46c2' : color;
           l.forEach((t, i) => ctx.fillText(t, x + 6, y + 23 + i * LINE));
           x += widths[c];
         });
@@ -7173,14 +7208,14 @@
         page += 1;
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#0f766e';
+        ctx.fillStyle = '#1d46c2';
         ctx.font = '800 28px Inter, Arial, sans-serif';
         ctx.fillText(built.title, M, 55);
         ctx.fillStyle = '#64748b';
         ctx.font = font(false);
         ctx.fillText(`Davr: ${rf.startDate || 'Boshidan'} — ${rf.endDate || 'Bugungacha'} | ${getNowTimeStr()} | ${page}-sahifa`, M, 88);
         y = 110;
-        drawRow(built.headers, '#115e59', '#ffffff', true);
+        drawRow(built.headers, '#101a3d', '#ffffff', true);
       };
 
       try {
@@ -7190,7 +7225,7 @@
           ctx.font = font(isFooter);
           const h = Math.max(...row.map((v, c) => wrap(v, widths[c] - 12).length)) * LINE + 12;
           if (y + h > H - M) { flush(); newPage(); }
-          drawRow(row, isFooter ? '#d1fae5' : i % 2 ? '#f8fafc' : '#ffffff', '#0f172a', isFooter);
+          drawRow(row, isFooter ? '#dbe7ff' : i % 2 ? '#f8fafc' : '#ffffff', '#0f172a', isFooter);
         });
         flush();
         pdf.save(`Savdo_Ombor_${built.sheetName}_${getTodayStr()}.pdf`);
@@ -8093,7 +8128,7 @@
 
       const r = size * 0.22;
       const grad = ctx.createLinearGradient(0, 0, size, size);
-      grad.addColorStop(0, '#0f766e');
+      grad.addColorStop(0, '#1d46c2');
       grad.addColorStop(1, '#064e3b');
       ctx.fillStyle = grad;
 
@@ -8160,14 +8195,14 @@
         if (appleIcon) appleIcon.href = icon192;
 
         const manifestObj = {
-          name: 'Savdo & Ombor — Mobil Savdo Tizimi',
-          short_name: 'Savdo & Ombor',
+          name: 'Tezda — Mobil Savdo Tizimi',
+          short_name: 'Tezda',
           description: 'Direktor, Supervayzer va Savdo Agentlari uchun mobil savdo va ombor boshqaruvi',
           start_url: location.href.split('#')[0],
           display: 'standalone',
           orientation: 'portrait',
           background_color: '#f8fafc',
-          theme_color: '#0f766e',
+          theme_color: '#1d46c2',
           icons: [
             { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
             { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
@@ -8931,7 +8966,7 @@ Manzil:=Адрес:
 Telefon:=Телефон:
 To'lov usuli:=Оплата:
 Xaridingiz uchun rahmat!=Спасибо за покупку!
-Savdo & Ombor tizimi=система «Продажи и склад»
+Tezda tizimi=система «Продажи и склад»
 ELEKTRON CHEK=ЭЛЕКТРОННЫЙ ЧЕК
 HISOBOT JADVALI=ТАБЛИЦА ОТЧЁТА
 Vaqt:=Время:
@@ -9025,6 +9060,176 @@ new MutationObserver((list) => {
 }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'title'] });
 walk(document.body);
 addCard();
+})();
+</script>
+<script>
+(() => {
+  // Cloud sync: three-way merge, so one device no longer overwrites another
+  const BASE = 'fm_sync_base';
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  const byId = (a) => Array.isArray(a) && a.every((x) => isObj(x) && x.id != null);
+  function merge(base, mine, theirs, key) {
+    if (theirs === undefined) return base === undefined ? mine : undefined;
+    if (mine === undefined) return base === undefined ? theirs : undefined;
+    if (byId(mine) && byId(theirs)) {
+      const map = (a) => new Map((a || []).map((x) => [x.id, x]));
+      const b = map(base), m = map(mine), t = map(theirs);
+      return [...new Set([...m.keys(), ...t.keys()])].map((id) => merge(b.get(id), m.get(id), t.get(id))).filter((x) => x !== undefined);
+    }
+    if (isObj(mine) && isObj(theirs)) {
+      const out = {};
+      new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach((k) => {
+        const v = merge(isObj(base) ? base[k] : undefined, mine[k], theirs[k], k);
+        if (v !== undefined) out[k] = v;
+      });
+      return out;
+    }
+    if (base === undefined) return theirs;
+    if (key === 'stock' && typeof mine === 'number') return theirs + (mine - base);
+    return same(mine, base) ? theirs : mine;
+  }
+  let busy = false, again = false;
+  async function sync(feedback) {
+    if (!hasCloudConfig()) return;
+    if (busy) { again = true; return; }
+    busy = true;
+    try {
+      const url = getCleanSupabaseUrl() + '/rest/v1/workspace_state';
+      const key = String(state.cloud.anonKey || '').trim();
+      const ws = String(state.cloud.workspaceId || 'savdo_ombor_main').trim();
+      const h = { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+      const q = url + '?workspace_id=eq.' + encodeURIComponent(ws);
+      const res = await fetch(q + '&select=state_data,updated_at', { headers: h });
+      if (!res.ok) throw new Error(res.status);
+      const row = (await res.json())[0];
+      const mine = JSON.parse(JSON.stringify(buildSharedPayload(state)));
+      const base = JSON.parse(localStorage.getItem(BASE) || 'null') || undefined;
+      const out = row ? merge(base, mine, row.state_data) : mine;
+      ['updatedAt', 'updatedByDevice'].forEach((k) => { out[k] = mine[k]; });
+      if (!row || !same({ ...out, updatedAt: 0, updatedByDevice: 0 }, { ...row.state_data, updatedAt: 0, updatedByDevice: 0 })) {
+        const body = { workspace_id: ws, state_data: out, updated_at: new Date().toISOString() };
+        const w = await fetch(row ? q + '&updated_at=eq.' + encodeURIComponent(row.updated_at) : url, { method: row ? 'PATCH' : 'POST', headers: h, body: JSON.stringify(body) });
+        if (!w.ok) throw new Error(w.status);
+        if (!(await w.json()).length) { again = true; return; } // someone wrote first: merge again
+      }
+      // changes made while we were waiting are kept
+      const now = JSON.parse(JSON.stringify(buildSharedPayload(state)));
+      const next = merge(mine, now, out);
+      Object.keys(next).forEach((k) => { if (k !== 'updatedAt' && k !== 'updatedByDevice') state[k] = k === 'telegram' ? { ...state.telegram, ...next[k] } : next[k]; });
+      state.cloud.lastSyncAt = getNowTimeStr();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(BASE, JSON.stringify(out));
+      updateCloudBadge('live');
+      if (!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) renderContent();
+      if (feedback) showToast('Sinxronlandi');
+    } catch (e) {
+      updateCloudBadge('offline');
+      if (feedback) showToast('Sinxronlash amalga oshmadi', 'error');
+    } finally {
+      busy = false;
+      if (again) { again = false; setTimeout(sync, 800); }
+    }
+  }
+  pushStateToCloud = pullStateFromCloud = sync;
+  mergeRemoteSharedData = () => { sync(); return false; };
+  addEventListener('online', () => sync());
+  setInterval(() => { if (!document.hidden) sync(); }, 15000);
+
+  // one plain hint on top of every screen
+  const HELP = {
+    order: '1) Do‘konni tanlang → 2) Mahsulot qo‘shing → 3) Buyurtmani tasdiqlang',
+    stock: 'Ombordagi qoldiq. Yangi yuk kelsa, kirim qiling.',
+    sales: 'Sanani tanlang va sotuvlarni ko‘ring.',
+    expense: 'Xarajat summasini yozib saqlang.',
+    shops: 'Do‘konni toping va ma’lumotini ko‘ring.',
+  };
+  const draw = renderContent;
+  renderContent = (...args) => {
+    draw(...args);
+    // location helpers go below the numbers people open the screen for
+    const main = document.getElementById('main-content');
+    if (state.activeTab === 'sales') {
+      [...main.children].filter((el) => el.textContent.includes('Joylashuvni aniqlash')).forEach((el) => main.append(el));
+    }
+    const text = HELP[state.activeTab];
+    if (text) document.getElementById('main-content').insertAdjacentHTML('afterbegin', '<p id="help2">' + text + '</p>');
+  };
+  renderContent();
+  sync();
+})();
+</script>
+<script>
+(() => {
+  const MENU = {
+    AGENT_1: [['order', 'debts', 'expense'], ['sales', 'settings']],
+    AGENT_2: [['order', 'debts', 'expense'], ['sales', 'settings']],
+    ADMIN: [['sales', 'stock', 'debts'], ['expense', 'reports', 'settings']],
+  };
+  const tabsBefore = getVisibleTabsForRole, fixBefore = normalizeTabForRole, drawBefore = renderContent;
+  const find = (all, key) => all.find((t) => t.id === key || t.id.startsWith(key.slice(0, 4)));
+  const split = () => {
+    const all = tabsBefore(state.currentRole), m = MENU[state.currentRole];
+    return m && { main: m[0].map((k) => find(all, k)).filter(Boolean), rest: m[1].map((k) => find(all, k)).filter(Boolean) };
+  };
+  getVisibleTabsForRole = (role) => {
+    const m = MENU[role];
+    if (!m) return tabsBefore(role);
+    const all = tabsBefore(role);
+    return [...m[0].map((k) => find(all, k)).filter(Boolean), { id: 'more', label: 'Boshqa', icon: '<span class="text-lg leading-5">☰</span>' }];
+  };
+  normalizeTabForRole = () => {
+    const p = split();
+    if (!p) return fixBefore();
+    if (![...p.main.map((t) => t.id), ...p.rest.map((t) => t.id), 'more'].includes(state.activeTab)) state.activeTab = p.main[0].id;
+  };
+  renderContent = (...args) => {
+    normalizeTabForRole();
+    renderNav();
+    const main = document.getElementById('main-content');
+    if (state.activeTab === 'more' && split()) {
+      main.innerHTML = split().rest.map((t) => '<button data-go="' + t.id + '" class="w-full bg-white border border-slate-200 rounded-2xl p-4 mb-3 text-left font-bold flex items-center gap-3">' + (t.icon || '') + '<span>' + t.label + '</span><span class="ml-auto">›</span></button>').join('');
+      return;
+    }
+    drawBefore(...args);
+    // show date inputs only after the calendar button is chosen
+    main.querySelectorAll('input[type=date][onchange*="Filter("]').forEach((input) => {
+      const key = (input.getAttribute('onchange').match(/Filter\('([^']+)'/) || [])[1];
+      const flt = (state.filters && state.filters[key]) || (state.sectionFilters && state.sectionFilters[key]);
+      if (flt && flt.period !== 'custom') input.parentElement.style.display = 'none';
+    });
+  };
+  document.getElementById('main-content').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (b) switchTab(b.dataset.go);
+  });
+  ['filters', 'sectionFilters'].forEach((group) => Object.values(state[group] || {}).forEach((f) => { if (f.period === 'yearly') f.period = 'custom'; }));
+  renderContent();
+})();
+</script>
+<script>
+(() => {
+  const h1 = document.querySelector('header h1');
+  let box = h1;
+  while (box && !box.previousElementSibling) box = box.parentElement;
+  if (box) box.previousElementSibling.innerHTML = '<img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzJmNmJmZiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFiMmE4ZiIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSI1MTIiIGhlaWdodD0iNTEyIiByeD0iMTI4IiBmaWxsPSJ1cmwoI2cpIi8+PHBhdGggZD0iTTE1MCAxNDBINDA0IiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0zMTggMTQwTDIyOCAyOTJIMzA2TDIzMiA0MjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZDQzYiIgc3Ryb2tlLXdpZHRoPSI1NiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTk2IDI0NEgxNzhNMTEyIDMyMEgxNjAiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLW9wYWNpdHk9Ii43IiBzdHJva2Utd2lkdGg9IjMwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=" alt="Tezda" style="width:100%;height:100%;border-radius:inherit">';
+  const before = renderBarChartCardHtml;
+  renderBarChartCardHtml = (title, subtitle, items) => {
+    if (state.currentRole !== 'ADMIN') return before(title, subtitle, items);
+    const [sales, gross, cost, net] = items.map((i) => Number(i.value) || 0);
+    const loss = gross < cost;
+    const max = Math.max(1, ...items.map((i) => Math.abs(i.value)));
+    const margin = sales ? Math.max(-100, Math.min(100, Math.round((net / sales) * 100))) : 0;
+    const colors = ['#38bdf8', '#6d9bff', '#fb7185', loss ? '#ef4444' : '#fbbf24'];
+    const icons = ['🛒', '📈', '💸', loss ? '📉' : '💰'];
+    const bars = items.map((it, i) => '<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><span>' + icons[i] + ' ' + it.label + '</span><b>' + formatSom(Math.abs(it.value)) + '</b></div><div style="height:12px;border-radius:99px;background:rgba(255,255,255,.1);margin-top:6px;overflow:hidden"><div style="height:100%;border-radius:99px;width:' + (Math.abs(it.value) / max) * 100 + '%;background:' + colors[i] + '"></div></div></div>').join('');
+    return '<div style="background:linear-gradient(160deg,#101a3d,#1e2f6b);color:#fff;border-radius:22px;padding:18px">'
+      + '<h3 style="font-weight:800;font-size:15px;margin:0">Diagramma</h3><p style="font-size:12px;opacity:.7;margin:0">' + subtitle + '</p>'
+      + '<div style="width:148px;height:148px;margin:16px auto 4px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(' + (loss ? '#ef4444' : '#2f6bff') + ' ' + Math.abs(margin) + '%,rgba(255,255,255,.12) 0)">'
+      + '<div style="width:112px;height:112px;border-radius:50%;background:#17244f;display:grid;place-content:center;text-align:center"><b style="font-size:28px">' + margin + '%</b><span style="font-size:11px;opacity:.7">' + (loss ? 'zarar' : 'sof foyda ulushi') + '</span></div></div>'
+      + bars + '</div>';
+  };
+  renderContent();
 })();
 </script>
 </body>

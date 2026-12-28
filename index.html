@@ -4196,7 +4196,7 @@ main [style*="linear-gradient(160deg"] [style*="#112d50"],main [style*="linear-g
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Buyurtma sanasi (Tashrif)</label>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Buyurtma sanasi</label>
               <input
                 type="date"
                 value="${escapeHtml(draft.date)}"
@@ -8986,7 +8986,7 @@ Keyingi tashrifga qoldirildi=Перенесено на следующий виз
 Qo'shimcha izoh (ixtiyoriy)=Комментарий (необязательно)
 Foto hisobot (ixtiyoriy)=Фотоотчёт (необязательно)
 Foto hisobotni saqlash=Сохранить фотоотчёт
-Buyurtma sanasi (Tashrif)=Дата заказа (визит)
+Buyurtma sanasi=Дата заказа
 Magazin harflarini kiriting yoki ro'yxatdan tanlang...=Введите название или выберите из списка...
 Magazin nomini kiriting (masalan: Oqtepa, Baraka)...=Название магазина (напр.: Oqtepa, Baraka)...
 Do'kon nomini tanlang yoki kiriting...=Выберите или введите магазин...
@@ -9540,7 +9540,7 @@ addCard();
     if (tab === 'settings') {
       main.querySelectorAll('details.set').forEach((d) => {
         const title = d.querySelector('summary').textContent;
-        if ((role === 'ADMIN' && title.includes('PWA')) || (MAIN3 && /^AGENT/.test(role) && /Agent sozlamalari/i.test(title))) d.remove();
+        if ((/^(ADMIN|DIRECTOR)$/.test(role) && title.includes('PWA')) || (MAIN3 && /^AGENT/.test(role) && /Agent sozlamalari/i.test(title))) d.remove();
       });
       if (MAIN3 && !main.querySelector('#night-row')) {
         const b = document.createElement('button');
@@ -9551,7 +9551,7 @@ addCard();
       }
     }
     if (MAIN3) main.querySelectorAll('[onclick="focusOrderProductSearch()"]').forEach((b) => { if (b.textContent.trim() !== '🔍') { b.textContent = '🔍'; b.setAttribute('aria-label', 'Qidirish'); } });
-    if (role === 'ADMIN' && tab === 'sales') {
+    if ((role === 'ADMIN' || /^AGENT/.test(role)) && tab === 'sales') {
       leaves().forEach((el) => {
         const t = el.textContent.trim(), card = el.parentElement;
         if (V === 'E' && /zarar qayd etildi/i.test(t)) paintCard(el.closest('.rounded-2xl,.rounded-xl') || card, '#E53935');
@@ -9584,9 +9584,73 @@ addCard();
     }
   };
   let queued = false;
-  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => requestAnimationFrame(() => { queued = false; run(); })); } };
+  const white = () => document.querySelectorAll('#main-content [style*="linear-gradient(160deg"] *').forEach((c) => set(c, 'color', '#fff'));
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => requestAnimationFrame(() => { queued = false; run(); white(); })); } };
   new MutationObserver(later).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   later();
+})();
+</script>
+<style>html body #bottom-nav button:not([class*="teal"]),html body #bottom-nav button:not([class*="teal"]) *{color:#3f4658!important;opacity:1!important}</style>
+<script id="ui12">
+(() => {
+  // 7: the badge shows the real internet connection
+  updateCloudBadge = () => {
+    const b = document.getElementById('cloud-status-badge');
+    if (!b) return;
+    const on = navigator.onLine;
+    b.textContent = on ? 'Online' : 'Offline';
+    b.className = 'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-full';
+    b.style.cssText = 'background:' + (on ? '#d5f5e1' : '#fde2e1') + ';color:' + (on ? '#12703c' : '#b42318') + '!important';
+  };
+  addEventListener('online', () => updateCloudBadge());
+  addEventListener('offline', () => updateCloudBadge());
+
+  // 3: shops and catalogue live under "Boshqa"
+  const EXTRA = [["Do'konlar (Magazinlar)", '🏪'], ['Mahsulotlar katalogi', '📦']];
+  let section = '';
+  document.addEventListener('click', (e) => {
+    const extra = e.target.closest('[data-section]');
+    if (extra) { section = extra.dataset.section; switchTab('settings'); renderContent(); }
+    else if (e.target.closest('[data-go],#bottom-nav button,#role-options-list button')) section = '';
+  }, true);
+  const draw = renderContent;
+  renderContent = (...args) => {
+    draw(...args);
+    const main = document.getElementById('main-content');
+    if (state.currentRole === 'ADMIN' && state.activeTab === 'more') {
+      EXTRA.forEach(([name, icon]) => main.insertAdjacentHTML('beforeend', '<button type="button" data-section="' + name + '" class="w-full bg-white border border-slate-200 rounded-2xl p-4 mb-3 text-left font-bold flex items-center gap-3"><span>' + icon + '</span><span>' + name + '</span><span class="ml-auto">›</span></button>'));
+    }
+    if (state.currentRole === 'ADMIN' && state.activeTab === 'settings') {
+      main.querySelectorAll('details.set').forEach((d) => {
+        const title = d.querySelector('summary').textContent;
+        const moved = EXTRA.find(([name]) => title.startsWith(name));
+        if (section ? !title.startsWith(section) : moved) d.remove(); else if (section) d.open = true;
+      });
+      if (section) main.querySelectorAll(':scope > :not(details)').forEach((el) => el.remove());
+    }
+    updateCloudBadge();
+  };
+
+  // 4: typing is not interrupted, matching shops are suggested and the list narrows
+  const narrow = (q) => document.querySelectorAll('#main-content .debtor').forEach((box) => {
+    box.style.display = box.querySelector('span').textContent.toLowerCase().includes(q.trim().toLowerCase()) ? '' : 'none';
+  });
+  onDebtShopSearchInput = (val) => {
+    const filtered = state.filters.debts.shop;
+    state.filters.debts.shop = '';
+    debtShopDropdownOpen = true;
+    if (filtered) {
+      renderContent();
+      const fresh = document.getElementById('debt-shop-search-input');
+      fresh.value = val;
+      fresh.focus();
+    }
+    openDebtShopDropList();
+    const list = document.getElementById('debt-shop-drop-list');
+    if (list) list.innerHTML = renderDebtShopSuggestionsListHtml(val);
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => narrow(val))));
+  };
+  renderContent();
 })();
 </script>
 </body>

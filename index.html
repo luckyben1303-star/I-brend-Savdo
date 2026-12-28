@@ -1256,12 +1256,12 @@ main [style*="linear-gradient(160deg"] [style*="#112d50"],main [style*="linear-g
           ctx.stroke();
 
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#451a03';
+          ctx.fillStyle = '#EC4F4C';
           ctx.font = '700 12.5px Inter, Arial, sans-serif';
           ctx.fillText('Do\'konning jami umumiy qarzi:', innerX + 12, y + 23);
 
           ctx.textAlign = 'right';
-          ctx.fillStyle = '#be123c';
+          ctx.fillStyle = '#EC4F4C';
           ctx.font = '800 14px Inter, Arial, sans-serif';
           ctx.fillText(formatSom(allShopActiveDebt), innerX + innerW - 12, y + 23);
 
@@ -9526,12 +9526,9 @@ addCard();
   paint();
 })();
 </script>
-<style id="ui11">html.night{filter:invert(.91) hue-rotate(180deg);background:#fff}html.night img,html.night video,html.night #bottom-nav img{filter:invert(1) hue-rotate(180deg)}</style>
 <script>
 (() => {
   const V = 'A', MAIN3 = ['E', 'A', 'B'].includes(V);
-  const night = (on) => { localStorage.setItem('quick_night', on ? '1' : ''); document.documentElement.classList.toggle('night', on); };
-  if (MAIN3) night(!!localStorage.getItem('quick_night'));
   const set = (el, p, v) => el.style.setProperty(p, v, 'important');
   const paintCard = (card, bg) => { set(card, 'background', bg); set(card, 'border-color', bg); [card, ...card.querySelectorAll('*')].forEach((c) => set(c, 'color', '#fff')); };
   const run = () => {
@@ -9542,13 +9539,6 @@ addCard();
         const title = d.querySelector('summary').textContent;
         if ((/^(ADMIN|DIRECTOR)$/.test(role) && title.includes('PWA')) || (MAIN3 && /^AGENT/.test(role) && /Agent sozlamalari/i.test(title))) d.remove();
       });
-      if (MAIN3 && !main.querySelector('#night-row')) {
-        const b = document.createElement('button');
-        b.id = 'night-row'; b.type = 'button'; b.className = 'w-full bg-white border border-slate-200 rounded-2xl p-4 mt-2 font-bold flex justify-between';
-        const label = () => { b.innerHTML = '<span>🌙 Tungi rejim</span><span>' + (localStorage.getItem('quick_night') ? 'Yoqilgan' : 'O‘chiq') + '</span>'; };
-        b.onclick = () => { night(!localStorage.getItem('quick_night')); label(); };
-        label(); main.append(b);
-      }
     }
     if (MAIN3) main.querySelectorAll('[onclick="focusOrderProductSearch()"]').forEach((b) => { if (b.textContent.trim() !== '🔍') { b.textContent = '🔍'; b.setAttribute('aria-label', 'Qidirish'); } });
     if ((role === 'ADMIN' || /^AGENT/.test(role)) && tab === 'sales') {
@@ -9651,6 +9641,33 @@ addCard();
     requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => narrow(val))));
   };
   renderContent();
+})();
+</script>
+<script id="ui13">
+(() => {
+  localStorage.removeItem('quick_night');
+  const set = (el, p, v) => el.style.setProperty(p, v, 'important');
+  const paint = () => {
+    // 1: save-expense button
+    document.querySelectorAll('button').forEach((b) => {
+      if (!b.textContent.includes('Xarajatni saqlash')) return;
+      set(b, 'background', '#EC4F4C');
+      [b, ...b.querySelectorAll('*')].forEach((c) => set(c, 'color', '#FFFFFF'));
+    });
+    // 2: debt sums on every receipt
+    document.querySelectorAll('span,p,b,strong,div').forEach((el) => {
+      if (el.children.length || el.closest('#main-content,button') || !/so.m/.test(el.textContent)) return;
+      let row = el;
+      for (let i = 0; i < 2 && row; i++, row = row.parentElement) {
+        if (/joriy buyurtma|to.langan summa/i.test(row.textContent)) break;
+        if (/qarz/i.test(row.textContent)) { set(el, 'color', '#EC4F4C'); break; }
+      }
+    });
+  };
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => { queued = false; paint(); }))); } };
+  new MutationObserver(later).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  later();
 })();
 </script>
 </body>
